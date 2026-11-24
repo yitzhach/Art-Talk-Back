@@ -245,10 +245,33 @@ const HALL_LIMITS = {
   price: [0, 1e6]
 };
 const MAX_HALL_BOOTHS = 1200;
+const MAX_ROSTER = 1200;
+const MAX_LOAD_IN = 24;
 function newHall() {
   return { rows: 2, perRow: 8, boothWidth: 120, boothDepth: 120, aisle: 120, backToBack: true, start: 101, price: 0, booths: {} };
 }
 const inRange = (n, [lo, hi]) => Number.isFinite(n) && n >= lo && n <= hi;
+const text = (v, max) => v === void 0 || typeof v === "string" && v.length <= max;
+const yesNo = (v) => v === void 0 || typeof v === "boolean";
+function validRoster(list) {
+  if (list === void 0) return true;
+  if (!Array.isArray(list) || list.length > MAX_ROSTER) return false;
+  const ids = /* @__PURE__ */ new Set();
+  for (const r of list) {
+    if (!r || typeof r !== "object" || typeof r.id !== "string" || !r.id || r.id.length > 64 || ids.has(r.id)) return false;
+    if (typeof r.name !== "string" || !r.name.trim() || r.name.length > 120) return false;
+    if (!text(r.medium, 60) || !text(r.note, 300) || !yesNo(r.corner) || !yesNo(r.double)) return false;
+    if (r.score !== void 0 && !Number.isFinite(r.score)) return false;
+    ids.add(r.id);
+  }
+  return true;
+}
+function validInfo(i) {
+  if (i === void 0) return true;
+  if (!i || typeof i !== "object" || Array.isArray(i)) return false;
+  if (!text(i.dates, 120) || !text(i.place, 200) || !text(i.contact, 200) || !text(i.rules, 4e3)) return false;
+  return i.loadIn === void 0 || Array.isArray(i.loadIn) && i.loadIn.length <= MAX_LOAD_IN && i.loadIn.every((w) => typeof w === "string" && w.length <= 80);
+}
 function validHall(h) {
   if (h === void 0) return true;
   if (!h || typeof h !== "object") return false;
@@ -259,6 +282,8 @@ function validHall(h) {
   if (h.open !== void 0 && (!Number.isInteger(h.open) || h.open < 0 || h.open > 99999)) return false;
   if (h.designs !== void 0 && (!h.designs || typeof h.designs !== "object" || Array.isArray(h.designs) || Object.keys(h.designs).length > 60 || Object.keys(h.designs).some((k) => !/^\d{1,5}$/.test(k)))) return false;
   if (!h.booths || typeof h.booths !== "object" || Array.isArray(h.booths)) return false;
+  if (!validRoster(h.roster) || !validInfo(h.info)) return false;
+  const listed = new Set((h.roster || []).map((r) => r.id));
   const entries = Object.entries(h.booths);
   if (entries.length > MAX_HALL_BOOTHS) return false;
   for (const [number, b] of entries) {
@@ -267,6 +292,7 @@ function validHall(h) {
     if (b.note !== void 0 && (typeof b.note !== "string" || b.note.length > 300)) return false;
     if (b.status !== void 0 && !STATUSES[b.status]) return false;
     if (b.price !== void 0 && !inRange(b.price, HALL_LIMITS.price)) return false;
+    if (b.who !== void 0 && !(typeof b.who === "string" && listed.has(b.who))) return false;
   }
   return validShow(h);
 }

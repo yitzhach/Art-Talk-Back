@@ -1,0 +1,7 @@
+{
+  "target": "production",
+  "studio": "isaac-anderson-art-ddm6dy",
+  "steps": [
+    { "op": "show.check", "show": "red-dot-miami-2026" }
+  ]
+}

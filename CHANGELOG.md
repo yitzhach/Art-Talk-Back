@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Collector circle, first slice (Art-Talk-Back#70, D-184)
+- `POST …/follow/verify` takes an optional `circle` (name, phone, city, ticked perks); `POST …/followers/{token}/perks`
+  lets a member change them; their page shows `circle`.
+- `GET /followers` adds `circle` with the studio's private record; `POST /followers/{id}/circle-record` keeps the term,
+  commitments, salons, thank-yous and notes (`circle.record`, owner only, never the assistant).
+- First look can mark a work `inProgress`.
+- Tests: collectors (opt-in perks, private record never on their page, other studio refused) and tenancy.
+
 ### The assistant's FAQ (Art-Talk-Back#69, D-183)
 - Four more answer topics: `about`, `framing`, `samples`, `homeShowings`.
 - `assistant.guidance`: the artist's private notes. `GET /v1/public/studios/{slug}/assistant` returns it only to

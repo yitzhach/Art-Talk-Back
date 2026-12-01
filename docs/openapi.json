@@ -22580,6 +22580,9 @@
                       "null"
                     ],
                     "format": "date-time"
+                  },
+                  "inProgress": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -23551,6 +23554,115 @@
                           },
                           "createdAt": {
                             "type": "string"
+                          },
+                          "circle": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "joinedAt": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "phone": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "city": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "perks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "shows",
+                                    "previews",
+                                    "showings"
+                                  ]
+                                }
+                              },
+                              "source": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "record": {
+                                "type": "object",
+                                "properties": {
+                                  "termStartsOn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  },
+                                  "termEndsOn": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  },
+                                  "events": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "kind": {
+                                          "type": "string",
+                                          "enum": [
+                                            "commitment",
+                                            "salon",
+                                            "thank_you",
+                                            "note"
+                                          ]
+                                        },
+                                        "on": {
+                                          "type": "string",
+                                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                        },
+                                        "note": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "kind",
+                                        "on",
+                                        "note"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "termStartsOn",
+                                  "termEndsOn",
+                                  "events"
+                                ]
+                              },
+                              "years": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "joinedAt",
+                              "name",
+                              "phone",
+                              "city",
+                              "perks",
+                              "source",
+                              "record",
+                              "years"
+                            ]
                           }
                         },
                         "required": [
@@ -23561,7 +23673,8 @@
                           "showName",
                           "verifiedAt",
                           "unsubscribedAt",
-                          "createdAt"
+                          "createdAt",
+                          "circle"
                         ]
                       }
                     }
@@ -23585,6 +23698,300 @@
           },
           "403": {
             "description": "Not allowed for your role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/followers/{id}/circle-record": {
+      "post": {
+        "tags": [
+          "collectors"
+        ],
+        "summary": "The studio's private record for a circle member: term dates, salons hosted, thank-yous given (never shown to them, no money)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "termStartsOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "termEndsOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "add": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "commitment",
+                          "salon",
+                          "thank_you",
+                          "note"
+                        ]
+                      },
+                      "on": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      "note": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "on",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "remove": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 500
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "description": "ULID"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "clientId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ULID"
+                    },
+                    "showId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "ULID"
+                    },
+                    "showName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "verifiedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "unsubscribedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "circle": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "joinedAt": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "perks": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "shows",
+                              "previews",
+                              "showings"
+                            ]
+                          }
+                        },
+                        "source": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "record": {
+                          "type": "object",
+                          "properties": {
+                            "termStartsOn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "termEndsOn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "events": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "commitment",
+                                      "salon",
+                                      "thank_you",
+                                      "note"
+                                    ]
+                                  },
+                                  "on": {
+                                    "type": "string",
+                                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                                  },
+                                  "note": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "on",
+                                  "note"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "termStartsOn",
+                            "termEndsOn",
+                            "events"
+                          ]
+                        },
+                        "years": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "joinedAt",
+                        "name",
+                        "phone",
+                        "city",
+                        "perks",
+                        "source",
+                        "record",
+                        "years"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "clientId",
+                    "showId",
+                    "showName",
+                    "verifiedAt",
+                    "unsubscribedAt",
+                    "createdAt",
+                    "circle"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed for your role",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found (or in another studio)",
             "content": {
               "application/json": {
                 "schema": {
@@ -24172,6 +24579,9 @@
                           },
                           "publicFrom": {
                             "type": "string"
+                          },
+                          "inProgress": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -24194,7 +24604,8 @@
                           "images",
                           "publishedAt",
                           "shipping",
-                          "publicFrom"
+                          "publicFrom",
+                          "inProgress"
                         ]
                       }
                     },
@@ -24575,6 +24986,48 @@
                   "showId": {
                     "type": "string",
                     "description": "ULID"
+                  },
+                  "circle": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 30
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "perks": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "shows",
+                            "previews",
+                            "showings"
+                          ]
+                        },
+                        "maxItems": 3
+                      },
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "site",
+                          "show-chat"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "perks"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -24929,6 +25382,9 @@
                           },
                           "publicFrom": {
                             "type": "string"
+                          },
+                          "inProgress": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -24951,16 +25407,44 @@
                           "images",
                           "publishedAt",
                           "shipping",
-                          "publicFrom"
+                          "publicFrom",
+                          "inProgress"
                         ]
                       }
+                    },
+                    "circle": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "perks": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "shows",
+                              "previews",
+                              "showings"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "perks"
+                      ]
                     }
                   },
                   "required": [
                     "email",
                     "following",
                     "studioName",
-                    "firstLook"
+                    "firstLook",
+                    "circle"
                   ]
                 }
               }
@@ -25007,6 +25491,86 @@
         "responses": {
           "204": {
             "description": "Stopped"
+          },
+          "404": {
+            "description": "Not found (or in another studio)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/studios/{slug}/followers/{token}/perks": {
+      "post": {
+        "tags": [
+          "collectors-public"
+        ],
+        "security": [],
+        "summary": "A circle member changes what they want (show updates, early previews, private showings)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "slug",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "perks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "shows",
+                        "previews",
+                        "showings"
+                      ]
+                    },
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "perks"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved"
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not found (or in another studio)",

@@ -224,6 +224,12 @@ attempt("get", "/public/studios/{slug}/followers/{token}", async () => call(`/v1
 attempt("post", "/public/studios/{slug}/followers/{token}/stop", async () => call(`/v1/public/studios/${await aSlug()}/followers/${b.followerToken}/stop`, { method: "POST" }));
 attempt("get", "/public/studios/{slug}/followers/{token}/images/{fileId}/{file}", async () =>
   call(`/v1/public/studios/${await aSlug()}/followers/${b.followerToken}/images/${bFile()}/480.webp`));
+attempt("post", "/public/studios/{slug}/followers/{token}/perks", async () =>
+  call(`/v1/public/studios/${await aSlug()}/followers/${b.followerToken}/perks`, { method: "POST", json: { perks: ["shows"] } }));
+attempt("post", "/followers/{id}/circle-record", async () => {
+  const id = await env.DB.prepare("SELECT id FROM followers WHERE token = ?").bind(b.followerToken).first<string>("id");
+  return call(`/v1/followers/${id}/circle-record`, { method: "POST", cookie: A.cookie, json: { termStartsOn: "2026-01-01" } });
+});
 attempt("get", "/public/studios/{slug}/shows/{id}", async () => call(`/v1/public/studios/${await aSlug()}/shows/${b.show.id}`));
 // B's token with a picture of a work B's collector doesn't own and isn't in first look: nothing either.
 cases.push(["get", "/public/studios/{slug}/collectors/{token}/images (B's private file)", async () =>

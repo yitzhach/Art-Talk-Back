@@ -785,3 +785,16 @@ rise in value, never promise anything planned. The words themselves are Isaac's 
 gets a "Fill in from my FAQ draft" button that fills the form for him to read and save (IA-ART-SITE-REPO). Four replay
 eval cases were added unrecorded (trade 10%, 10% over budget, a sold piece, reply time); recording them is one live
 eval run, which spends a few cents and is Isaac's to start.
+
+### D-184 · Collector circle, first slice: joining, choices, previews in progress, the private thank-you record · 2026-12-01 · Isaac asked (Art-Talk-Back#70); Claude built it
+The circle rides on the existing follow (email code, one-click leave, first look), so no migration: a member is a
+follower with `meta.circle` (name, optional mobile, optional city only, the perks they ticked, where they joined, when).
+`POST …/follow/verify` takes an optional `circle`; perks are only what was sent, so nothing is on by default. A member
+changes their choices on their own page (`POST …/followers/{token}/perks`). First look can mark a work "in progress"
+(`inProgress` on `POST /artworks/{id}/first-look`), shown to followers and collectors. The collector thank-you (Isaac's
+Dec 1 answers: prices stay the same for everyone, perks and benefits only, no dollar value, never a discount, a one-year
+term that grows with multi-year commitment, by invitation) is a private record per member in Studio: term dates and a
+list of commitments, salons hosted, thank-yous given and notes (`circle.record`, owner only, never the assistant).
+Nothing is calculated or promised from it, it holds no money, and it is never on the member's page. Still to come,
+each its own slice: one login across the site and Show Chat (a one-time code handoff), the show schedule sent before
+it goes public, the backstage feed, guest passes, the private group chat, hand-picked artists.

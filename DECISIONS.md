@@ -772,3 +772,16 @@ with no fee, notes or sale price. Any write to a show or its works bumps `catalo
 turns over. On the site: `/shows` (coming up, then past), `/shows/{slug}` with an `ExhibitionEvent`, a Shows link in
 the menu only once a page is published, and sitemap and llms.txt entries. Later, not now: the show chat app's booth and
 piece photos can be brought in as site photos on a show, by a one-way import; the two stay uncoupled.
+
+### D-183 · The assistant's FAQ: four more topics and private notes · 2026-12-01 · Isaac asked (Art-Talk-Back#69); Claude built it
+Isaac's FAQ (the doc "Isaac's art FAQ (draft)", from his Dec 1 interview) has public answers and notes "not for the chat
+to say". Public answers stay the studio's saved answers, with four new topics (`about`, `framing`, `samples`,
+`homeShowings`); additive, so saved studios stay valid. The notes go in a new `assistant.guidance` text (8,000
+characters): saved with the site settings, shown only in Studio, and sent by `GET …/assistant` only when
+studio-assistant asks with its key (then `no-store`). The visitor prompt follows them and never quotes them. Rules any
+artist would want went into the frozen prompt: no percentage or discount ever confirmed to the trade, no haggling over
+a budget, a sold piece is offered as a commission and never "a copy", under-promise reply times, never say a piece will
+rise in value, never promise anything planned. The words themselves are Isaac's to save: Studio → Site → Assistant
+gets a "Fill in from my FAQ draft" button that fills the form for him to read and save (IA-ART-SITE-REPO). Four replay
+eval cases were added unrecorded (trade 10%, 10% over budget, a sold piece, reply time); recording them is one live
+eval run, which spends a few cents and is Isaac's to start.

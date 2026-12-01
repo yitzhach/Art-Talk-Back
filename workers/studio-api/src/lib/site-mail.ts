@@ -31,6 +31,8 @@ export interface AssistantSettings {
   replyTime: string | null;
   budgetCents: number;
   answers: NonNullable<z.infer<typeof SiteAssistant>["answers"]>;
+  /** Private notes for studio-assistant only (D-183). */
+  guidance: string | null;
 }
 
 /** The assistant's settings with defaults filled in. Answers have no defaults: an unset topic goes to the artist. */
@@ -44,6 +46,7 @@ export function assistantSettings(site: z.infer<typeof SiteProfile>): AssistantS
     replyTime: a.replyTime ?? null,
     budgetCents: a.budgetCents ?? DEFAULT_BUDGET_CENTS,
     answers: a.answers ?? {},
+    guidance: a.guidance?.trim() || null,
   };
 }
 

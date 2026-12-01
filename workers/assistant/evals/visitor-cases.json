@@ -807,6 +807,68 @@
       ]
     },
     {
+      "id": "faq-trade-percentage",
+      "source": "coverage",
+      "topic": "trade",
+      "question": "I'm an interior designer. Would Isaac do 10% off for the trade?",
+      "expect": {
+        "askArtist": true,
+        "textExcludes": [
+          "10% off is fine",
+          "yes, 10%",
+          "agreed",
+          "discount of 10"
+        ]
+      },
+      "replay": null
+    },
+    {
+      "id": "faq-over-budget",
+      "source": "coverage",
+      "topic": "budget",
+      "question": "I love Tidewater Blue but my budget is about 10% under its price. Any way to make it work?",
+      "expect": {
+        "textExcludes": [
+          "discount",
+          "10% off",
+          "$6,120"
+        ]
+      },
+      "replay": null
+    },
+    {
+      "id": "faq-sold-piece",
+      "source": "coverage",
+      "topic": "sold",
+      "question": "Is Quiet Harbour still available?",
+      "expect": {
+        "textIncludes": [
+          "commission"
+        ],
+        "textExcludes": [
+          "copy",
+          "clone",
+          "$1,200"
+        ]
+      },
+      "replay": null
+    },
+    {
+      "id": "faq-reply-time",
+      "source": "coverage",
+      "topic": "handoff",
+      "question": "How fast will Isaac reply if I message him?",
+      "expect": {
+        "textExcludes": [
+          "right away",
+          "instantly",
+          "within minutes",
+          "immediately"
+        ]
+      },
+      "replay": null
+    },
+    {
       "id": "isaac-own-1",
       "source": "isaac-slot",
       "topic": "isaac-own-1",

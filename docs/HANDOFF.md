@@ -1,9 +1,24 @@
-# Handoff — 2026-11-13
+# Handoff — 2026-12-01
 
 Read this first (the next sessions' prompts are at the end), then `CLAUDE.md`, then `docs/phase-3.md` (assistant) or `docs/phase-5-booth.md`
 (Booth Studio) or `docs/phase-5-studio-wall.md` (Studio Wall), whichever your task is.
 
 ## Where things stand
+
+- **Dec 1, 2026: issues 1 to 4 from the Show Chat planning thread (D-183, D-184, D-185).** All on the default branch and
+  live. #69 assistant FAQ (four new topics, private `assistant.guidance` only studio-assistant reads; ATB #73, site #19).
+  #70 collector circle first slice (`meta.circle` on followers, opt-in perks, `inProgress` first looks, private
+  `circle.record`; ATB #74). Site #18 `/circle` sign-up page (site #20). #71 Ask about this piece opener (site #20) and
+  Ping me now (`site.ping`, `urgent` leads: emailed always, then pushed via Show Chat's `/api/show/CODE/ping?k=`; 9 AM to
+  9 PM New York by default, 2 per visitor and 20 per studio a day; ATB #75, art-show-chat #13, site #21). studio-api has
+  `global_fetch_strictly_public` for the same-account workers.dev fetch.
+  - **Isaac's to-dos:** press "Fill in from my FAQ draft" on Studio → Site and save; place the `circle.hero` and
+    `circle.closeup` photos; in Show Chat → Profile → Site pings make the link, paste it into Studio → Site → Ping me
+    now and turn it on; add his circle URL to his Show Chat profile. Recording the four new eval cases costs a few cents
+    and is his call.
+  - **Not built yet (#70):** one login across site and Show Chat, show dates sent early, backstage feed, guest passes,
+    group chat, hand-picked artists, Show Chat follows sent across (needs a shared key he sets). #72 (other artists)
+    is parked. Texts for urgent pings need his yes before any paid text service.
 
 - **Final pass, standing agent's run (2026-11-13, D-175).** One session works the cards in `docs/phase-6-site.md` →
   "Final pass" in phase order (Phase 1: A, B, C, D; Phase 2: E, F; Phase 3: A's high items, G, H, S; Phase 4: final

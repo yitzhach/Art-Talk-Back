@@ -6,7 +6,7 @@
 // its token, its pictures and certificates; following the studio with an email code; a follower's page and stop; a
 // show's name for its QR code's page. A browser that opens a collector's page or follows sees first look (D-165).
 import {
-  CollectorDetail, CollectorSummary, Commission, CommissionInput, CommissionPatch, FirstLookInput, FollowCodeInput, FollowVerifyInput, Follower,
+  CirclePerksInput, CircleRecordInput, CollectorDetail, CollectorSummary, Commission, CommissionInput, CommissionPatch, FirstLookInput, FollowCodeInput, FollowVerifyInput, Follower,
   Id, PublicCollectorPage, PublicFollowerPage, PublicShow, SetOwnerInput,
 } from "@studio/core";
 import { createRoute } from "@hono/zod-openapi";
@@ -336,13 +336,47 @@ collectorRoutes.openapi(
       `SELECT f.*, s.name AS show_name FROM followers f LEFT JOIN shows s ON s.id = f.show_id AND s.studio_id = f.studio_id
        WHERE f.studio_id = ? AND f.deleted_at IS NULL ORDER BY f.created_at DESC LIMIT 1000`,
     ).bind(actor.studioId).all<Row>();
-    return send(c, {
-      items: results.map((r) => ({
-        id: r.id as string, email: r.email as string, clientId: (r.client_id as string | null) ?? null, showId: (r.show_id as string | null) ?? null,
-        showName: (r.show_name as string | null) ?? null, verifiedAt: (r.verified_at as string | null) ?? null,
-        unsubscribedAt: (r.unsubscribed_at as string | null) ?? null, createdAt: r.created_at as string,
-      })),
-    });
+    return send(c, { items: results.map(followerOut) });
+  },
+);
+
+/** A follower as the studio sees it, with their circle choices and the studio's private record (D-184). */
+function followerOut(r: Row): z.infer<typeof Follower> {
+  const circle = parse<Row>(r.meta, {}).circle as Row | undefined;
+  const joinedAt = circle?.joinedAt as string | undefined;
+  const rec = (circle?.record ?? {}) as Row;
+  return {
+    id: r.id as string, email: r.email as string, clientId: (r.client_id as string | null) ?? null, showId: (r.show_id as string | null) ?? null,
+    showName: (r.show_name as string | null) ?? null, verifiedAt: (r.verified_at as string | null) ?? null,
+    unsubscribedAt: (r.unsubscribed_at as string | null) ?? null, createdAt: r.created_at as string,
+    circle: circle && joinedAt ? {
+      joinedAt, name: String(circle.name ?? ""), phone: (circle.phone as string | null) ?? null, city: (circle.city as string | null) ?? null,
+      perks: Array.isArray(circle.perks) ? (circle.perks as ("shows" | "previews" | "showings")[]) : [],
+      source: (circle.source as string | null) ?? null,
+      record: {
+        termStartsOn: (rec.termStartsOn as string | null) ?? null, termEndsOn: (rec.termEndsOn as string | null) ?? null,
+        events: Array.isArray(rec.events) ? (rec.events as { kind: "commitment" | "salon" | "thank_you" | "note"; on: string; note: string }[]) : [],
+      },
+      years: Math.max(0, Math.floor((Date.now() - Date.parse(joinedAt)) / (365.25 * 86_400_000))),
+    } : null,
+  };
+}
+
+collectorRoutes.openapi(
+  createRoute({
+    method: "post", path: "/followers/{id}/circle-record", tags: ["collectors"],
+    summary: "The studio's private record for a circle member: term dates, salons hosted, thank-yous given (never shown to them, no money)",
+    request: { params: PathId, body: body(CircleRecordInput) },
+    responses: { 200: json(Follower), 400: errors[400], 401: errors[401], 403: errors[403], 404: errors[404] },
+  }),
+  async (c) => {
+    const id = c.req.valid("param").id;
+    await run<Snapshot>(c, "circle.record", { ...c.req.valid("json"), followerId: id });
+    const actor = requireActor(c);
+    const r = await c.env.DB.prepare(
+      `SELECT f.*, s.name AS show_name FROM followers f LEFT JOIN shows s ON s.id = f.show_id AND s.studio_id = f.studio_id WHERE f.studio_id = ? AND f.id = ?`,
+    ).bind(actor.studioId, id).first<Row>();
+    return send(c, followerOut(r!));
   },
 );
 
@@ -356,11 +390,13 @@ function viaToken(slug: string, kind: "collectors" | "followers", token: string,
 
 async function firstLookWorks(c: Context<AppEnv>, studioId: string, slug: string, kind: "collectors" | "followers", token: string) {
   const { results } = await c.env.DB.prepare(
-    `SELECT ${COLS}, public_from FROM artworks WHERE studio_id = ? AND kind = 'work' AND public = 1 AND deleted_at IS NULL AND ${inFirstLook()}
+    `SELECT ${COLS}, public_from, json_extract(meta, '$.firstLook.inProgress') AS in_progress FROM artworks WHERE studio_id = ? AND kind = 'work' AND public = 1 AND deleted_at IS NULL AND ${inFirstLook()}
      ORDER BY public_from LIMIT 24`,
   ).bind(studioId).all<Row>();
   const files = await filesOf(c, studioId, results.map((r) => r.id as string));
-  return results.map((r) => ({ ...viaToken(slug, kind, token, publicWork(slug, r, files.get(r.id as string) ?? [])), publicFrom: r.public_from as string }));
+  return results.map((r) => ({
+    ...viaToken(slug, kind, token, publicWork(slug, r, files.get(r.id as string) ?? [])), publicFrom: r.public_from as string, inProgress: !!r.in_progress,
+  }));
 }
 
 /** One picture of a work this token may see: a collector's own works and first look; a follower's first look. */
@@ -535,7 +571,7 @@ collectorRoutes.openapi(
     await c.env.DB.prepare("DELETE FROM login_codes WHERE email = ?").bind(key).run();
     const v = await visitorFor(c.env, studio.id, c.req.header("x-visitor-key") ?? "", true);
     if (!v) throw new HttpError("bad_request", "Reload the page and try again.");
-    await asVisitor(c, studio.id, v.id, "follow.verify", { visitorId: v.id, email, showId: b.showId ?? null });
+    await asVisitor(c, studio.id, v.id, "follow.verify", { visitorId: v.id, email, showId: b.showId ?? null, ...(b.circle ? { circle: b.circle } : {}) });
     const f = await c.env.DB.prepare("SELECT token FROM followers WHERE studio_id = ? AND email = ?").bind(studio.id, email).first<{ token: string }>();
     return noStore({ path: followerPath(f!.token) });
   },
@@ -556,9 +592,12 @@ collectorRoutes.openapi(
     const { name } = await siteFor(c.env, studio.id);
     const following = !f.unsubscribed_at;
     const [user, domain] = String(f.email).split("@");
+    const circle = parse<Row>(f.meta, {}).circle as Row | undefined;
     return noStore({
       email: `${user!.slice(0, 2)}…@${domain}`, following, studioName: name,
       firstLook: following ? await firstLookWorks(c, studio.id, slug, "followers", token) : [],
+      // Only what they chose themselves; the studio's private record never leaves Studio.
+      circle: following && circle ? { name: String(circle.name ?? ""), perks: Array.isArray(circle.perks) ? (circle.perks as ("shows" | "previews" | "showings")[]) : [] } : null,
     } satisfies z.infer<typeof PublicFollowerPage>);
   },
 );
@@ -576,6 +615,23 @@ collectorRoutes.openapi(
     const f = await followerByToken(c.env, studio.id, token);
     if (!f) throw notFound("Page");
     await asVisitor(c, studio.id, f.id as string, "follow.stop", { followerId: f.id });
+    return c.body(null, 204) as never;
+  },
+);
+
+collectorRoutes.openapi(
+  createRoute({
+    method: "post", path: `${P}/followers/{token}/perks`, tags: ["collectors-public"], security: [],
+    summary: "A circle member changes what they want (show updates, early previews, private showings)",
+    request: { params: TokenParam, body: body(CirclePerksInput) },
+    responses: { 204: { description: "Saved" }, 400: errors[400], 404: errors[404] },
+  }),
+  async (c) => {
+    const { slug, token } = c.req.valid("param");
+    const studio = await studioOf(c, slug);
+    const f = await followerByToken(c.env, studio.id, token);
+    if (!f || !f.verified_at || f.unsubscribed_at) throw notFound("Page");
+    await asVisitor(c, studio.id, f.id as string, "circle.perks", { followerId: f.id, perks: c.req.valid("json").perks });
     return c.body(null, 204) as never;
   },
 );

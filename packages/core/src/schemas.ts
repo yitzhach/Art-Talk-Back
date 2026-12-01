@@ -1134,10 +1134,46 @@ export const SetOwnerInput = z.object({
 export const FirstLookInput = z.object({
   /** When the work reaches the public site; null ends first look now. Default: today + the studio's first-look days. */
   until: z.iso.datetime().nullable().optional(),
+  /** A work still being made (D-184): shown to the circle marked "in progress". */
+  inProgress: z.boolean().optional(),
 }).strict();
+
+// ------------------------------------------------------------------- collector circle (Art-Talk-Back#70, D-184)
+/** What a member chose: every perk is ticked by them, never on by default. */
+export const CirclePerk = z.enum(["shows", "previews", "showings"]);
+export const CircleJoin = z.object({
+  name: z.string().trim().min(1).max(80),
+  /** Optional, for show-day texts. */
+  phone: z.string().trim().max(30).optional(),
+  /** "Near me" is a city only, never an address. */
+  city: z.string().trim().max(80).optional(),
+  perks: z.array(CirclePerk).max(3),
+  source: z.enum(["site", "show-chat"]).optional(),
+}).strict();
+export const CircleEventKind = z.enum(["commitment", "salon", "thank_you", "note"]);
+/** The studio's private record per member (the collector thank-you, D-184): never shown to the member, no money. */
+export const CircleRecord = z.object({
+  termStartsOn: IsoDate.nullable(),
+  termEndsOn: IsoDate.nullable(),
+  events: z.array(z.object({ kind: CircleEventKind, on: IsoDate, note: z.string() })),
+});
+export const CircleRecordInput = z.object({
+  termStartsOn: IsoDate.nullable().optional(),
+  termEndsOn: IsoDate.nullable().optional(),
+  add: z.object({ kind: CircleEventKind, on: IsoDate, note: z.string().trim().max(500) }).strict().optional(),
+  /** Remove the event at this place in the list (oldest first). */
+  remove: z.number().int().min(0).max(500).optional(),
+}).strict();
+export const FollowerCircle = z.object({
+  joinedAt: z.string(), name: z.string(), phone: z.string().nullable(), city: z.string().nullable(),
+  perks: z.array(CirclePerk), source: z.string().nullable(), record: CircleRecord,
+  /** Whole years since they joined, for the thank-you (nothing is calculated or promised from it). */
+  years: z.number().int(),
+});
 export const Follower = z.object({
   id: Id, email: z.string(), clientId: Id.nullable(), showId: Id.nullable(), showName: z.string().nullable(),
   verifiedAt: z.string().nullable(), unsubscribedAt: z.string().nullable(), createdAt: z.string(),
+  circle: FollowerCircle.nullable(),
 });
 
 /** One work a collector owns, as their page shows it: public fields plus the certificate (D-166). */
@@ -1152,7 +1188,7 @@ export const PublicCollectorPage = z.object({
   studioName: z.string(),
   works: z.array(PublicOwnedWork),
   care: z.string().nullable(),
-  firstLook: z.array(PublicArtwork.extend({ publicFrom: z.string() })),
+  firstLook: z.array(PublicArtwork.extend({ publicFrom: z.string(), inProgress: z.boolean() })),
   commissions: z.array(PublicCommission),
   catalogueVersion: z.number().int(),
 });
@@ -1160,7 +1196,9 @@ export const PublicFollowerPage = z.object({
   email: z.string(),
   following: z.boolean(),
   studioName: z.string(),
-  firstLook: z.array(PublicArtwork.extend({ publicFrom: z.string() })),
+  firstLook: z.array(PublicArtwork.extend({ publicFrom: z.string(), inProgress: z.boolean() })),
+  /** Their circle choices, or null when they only follow (D-184). The studio's private record is never here. */
+  circle: z.object({ name: z.string(), perks: z.array(CirclePerk) }).nullable(),
 });
 export const PublicShow = z.object({
   id: Id, name: z.string(), venue: z.string().nullable(), city: z.string().nullable(), startsOn: z.string().nullable(), endsOn: z.string().nullable(),
@@ -1213,4 +1251,9 @@ export const PublicShowDetail = PublicShowSummary.extend({
   catalogueVersion: z.number().int(),
 });
 export const FollowCodeInput = z.object({ email: z.email().max(200), showId: Id.optional(), website: z.string().max(200).optional() }).strict();
-export const FollowVerifyInput = z.object({ email: z.email().max(200), code: z.string().regex(/^\d{6}$/), showId: Id.optional() }).strict();
+export const FollowVerifyInput = z.object({
+  email: z.email().max(200), code: z.string().regex(/^\d{6}$/), showId: Id.optional(),
+  /** Joining the collector circle at the same time (D-184). */
+  circle: CircleJoin.optional(),
+}).strict();
+export const CirclePerksInput = z.object({ perks: z.array(CirclePerk).max(3) }).strict();

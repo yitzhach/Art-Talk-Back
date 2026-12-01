@@ -236,6 +236,44 @@ describe("following the studio", () => {
     expect((await call(`${P(slug)}/shipping/quote`, { method: "POST", headers: vh("f"), json: { works: [egret.slug] } })).data.ok).toBe(false);
   });
 
+  it("collector circle: only the perks they tick, their own page can change them, the studio's record stays private (D-184)", async () => {
+    const { s, slug } = await setup();
+    const wip = await work(s, "Wet Plaster");
+    await call(`/v1/artworks/${wip.id}/first-look`, { method: "POST", cookie: s.cookie, json: { inProgress: true } });
+    await call(`${P(slug)}/follow/email-code`, { method: "POST", headers: vh("c"), json: { email: "sam@circle.test" } });
+    const code = /\b(\d{6})\b/.exec(mails.at(-1)!.text)![1]!;
+    // A perk that isn't one is refused; nothing is ticked unless sent.
+    expect((await call(`${P(slug)}/follow/verify`, { method: "POST", headers: vh("c"), json: { email: "sam@circle.test", code, circle: { name: "Sam", perks: ["discount"] } } })).status).toBe(400);
+    const ok = await call(`${P(slug)}/follow/verify`, {
+      method: "POST", headers: vh("c"), json: { email: "sam@circle.test", code, circle: { name: "Sam", city: "Austin", perks: ["previews"] } },
+    });
+    expect(ok.status).toBe(200);
+    const ft = tokenOf(ok.data.path);
+    const page = (await call(`${P(slug)}/followers/${ft}`)).data;
+    expect(page.circle).toEqual({ name: "Sam", perks: ["previews"] });
+    expect(page.firstLook[0]).toMatchObject({ slug: wip.slug, inProgress: true });
+
+    expect((await call(`${P(slug)}/followers/${ft}/perks`, { method: "POST", json: { perks: ["previews", "shows"] } })).status).toBe(204);
+    expect((await call(`${P(slug)}/followers/${ft}`)).data.circle.perks).toEqual(["previews", "shows"]);
+
+    const id = (await call("/v1/followers", { cookie: s.cookie })).data.items.find((f: any) => f.email === "sam@circle.test").id;
+    const rec = await call(`/v1/followers/${id}/circle-record`, {
+      method: "POST", cookie: s.cookie, json: { termStartsOn: "2026-12-01", termEndsOn: "2027-11-30", add: { kind: "salon", on: "2026-12-12", note: "Hosted six friends" } },
+    });
+    expect(rec.status).toBe(200);
+    expect(rec.data.circle).toMatchObject({ name: "Sam", city: "Austin", perks: ["previews", "shows"], years: 0,
+      record: { termStartsOn: "2026-12-01", termEndsOn: "2027-11-30", events: [{ kind: "salon", on: "2026-12-12", note: "Hosted six friends" }] } });
+    expect((await call(`/v1/followers/${id}/circle-record`, { method: "POST", cookie: s.cookie, json: { termEndsOn: "2026-01-01" } })).status).toBe(400);
+    expect((await call(`/v1/followers/${id}/circle-record`, { method: "POST", cookie: s.cookie, json: { remove: 0 } })).data.circle.record.events).toEqual([]);
+    // Never on their page.
+    const raw = (await call(`${P(slug)}/followers/${ft}`)).raw;
+    expect(raw).not.toContain("2027-11-30");
+    expect(raw).not.toContain("Austin");
+    // Another studio can't touch it.
+    const { s: B } = await setup("Other");
+    expect((await call(`/v1/followers/${id}/circle-record`, { method: "POST", cookie: B.cookie, json: { remove: 0 } })).status).toBe(404);
+  });
+
   it("a buyer who follows with their own email shows as following in Studio", async () => {
     const { s, slug } = await setup();
     const heron = await work(s, "Heron");

@@ -6,7 +6,7 @@
 // The public site (internal, run only by the public routes): a browser that opened a collector's link or follows the
 // studio sees first look (`collector.visit`, `follow.verify`), and a follower can stop (`follow.stop`).
 // Ownership stays on the artwork, `meta.sale.clientId` (D-029, D-164), so the Show Tracker and the site agree.
-import { CommissionInput, CommissionPatch, FirstLookInput, Id, SetOwnerInput, db as schema, newId } from "@studio/core";
+import { CircleJoin, CirclePerksInput, CircleRecordInput, CommissionInput, CommissionPatch, FirstLookInput, Id, SetOwnerInput, db as schema, newId } from "@studio/core";
 import { z } from "zod";
 import type { Env } from "../env";
 import { DEFAULT_FIRST_LOOK_DAYS } from "../lib/collectors";
@@ -215,7 +215,7 @@ export const artworkFirstLook = defineAction({
   input: FirstLookInput.extend({ artworkId: Id, version: z.number().int().min(1).optional() }),
   permission: "artworks:write",
   risk: "confirm",
-  plan: async (ctx, { artworkId, until, version }) => {
+  plan: async (ctx, { artworkId, until, version, inProgress }) => {
     const art = await getRecord(ctx.db, artworkEntity, ctx.actor.studioId, artworkId);
     if (version !== undefined) checkVersion(art, version);
     if (art.kind !== "work") throw new HttpError("bad_request", "First look is for works.");
@@ -233,7 +233,7 @@ export const artworkFirstLook = defineAction({
     const { firstLook: _f, ...rest } = meta;
     return {
       writes: [
-        updateWrite(ctx, artworkEntity, art, { publicFrom: when, meta: when ? { ...rest, firstLook: { setAt: ctx.now } } : rest }),
+        updateWrite(ctx, artworkEntity, art, { publicFrom: when, meta: when ? { ...rest, firstLook: { setAt: ctx.now, ...(inProgress ? { inProgress: true } : {}) } } : rest }),
         bumpCatalogue(ctx),
       ],
     };
@@ -291,11 +291,11 @@ export const collectorVisit = defineAction({
 export const followVerify = defineAction({
   name: "follow.verify",
   description: "A visitor proved their email: they follow the studio (and this browser sees first look)",
-  input: z.object({ visitorId: Id, email: z.email().max(200), showId: Id.nullable() }),
+  input: z.object({ visitorId: Id, email: z.email().max(200), showId: Id.nullable(), circle: CircleJoin.optional() }),
   permission: "site:visitor",
   risk: "auto",
   internal: true,
-  plan: async (ctx, { visitorId, email, showId }) => {
+  plan: async (ctx, { visitorId, email, showId, circle }) => {
     const addr = email.toLowerCase();
     const show = showId ? await findRecord(ctx.db, showEntity, ctx.actor.studioId, showId) : null;
     const existing = await ctx.env.DB.prepare("SELECT id FROM followers WHERE studio_id = ? AND email = ?").bind(ctx.actor.studioId, addr).first<{ id: string }>();
@@ -305,16 +305,82 @@ export const followVerify = defineAction({
     if (existing) {
       const f = await getRecord(ctx.db, followerEntity, ctx.actor.studioId, existing.id, { withDeleted: true });
       id = f.id as string;
+      const meta = (f.meta ?? {}) as Row;
       writes.push(updateWrite(ctx, followerEntity, f, {
         verifiedAt: (f.verifiedAt as string | null) ?? ctx.now, unsubscribedAt: null, deletedAt: null,
         clientId: (f.clientId as string | null) ?? clientId, showId: (f.showId as string | null) ?? (show ? show.id : null),
+        ...(circle ? { meta: { ...meta, circle: circleMeta(ctx.now, meta.circle as Row | undefined, circle) } } : {}),
       }));
     } else {
       id = newId();
-      writes.push(insertWrite(ctx, followerEntity, { id, email: addr, clientId, showId: show ? show.id : null, token: randomToken(18), verifiedAt: ctx.now }));
+      writes.push(insertWrite(ctx, followerEntity, {
+        id, email: addr, clientId, showId: show ? show.id : null, token: randomToken(18), verifiedAt: ctx.now,
+        ...(circle ? { meta: { circle: circleMeta(ctx.now, undefined, circle) } } : {}),
+      }));
     }
     writes.push(...(await grantFirstLook(ctx, visitorId, "follower", id)));
     return { writes };
+  },
+  respond: (_c, a) => a[0] as Snapshot,
+});
+
+/** A member's circle entry: what they chose now, keeping when they first joined and the studio's private record. */
+function circleMeta(now: string, prev: Row | undefined, c: z.infer<typeof CircleJoin>): Row {
+  return {
+    joinedAt: (prev?.joinedAt as string | undefined) ?? now,
+    name: c.name, phone: c.phone || null, city: c.city || null,
+    perks: [...new Set(c.perks)], source: c.source ?? (prev?.source as string | undefined) ?? "site",
+    record: (prev?.record as Row | undefined) ?? { termStartsOn: null, termEndsOn: null, events: [] },
+  };
+}
+
+export const circlePerks = defineAction({
+  name: "circle.perks",
+  description: "A member changed what they want from the collector circle (from their own page)",
+  input: CirclePerksInput.extend({ followerId: Id }),
+  permission: "site:visitor",
+  risk: "auto",
+  internal: true,
+  plan: async (ctx, { followerId, perks }) => {
+    const f = await getRecord(ctx.db, followerEntity, ctx.actor.studioId, followerId);
+    const meta = (f.meta ?? {}) as Row;
+    const circle = meta.circle as Row | undefined;
+    if (!circle) throw new HttpError("bad_request", "Join the circle first.");
+    return { writes: [updateWrite(ctx, followerEntity, f, { meta: { ...meta, circle: { ...circle, perks: [...new Set(perks)] } } })] };
+  },
+  respond: (_c, a) => (a[0] ?? null) as Snapshot | null,
+});
+
+export const circleRecord = defineAction({
+  name: "circle.record",
+  description: "The studio's private record for a circle member (term, salons hosted, thank-yous given): never shown to them",
+  input: CircleRecordInput.extend({ followerId: Id }),
+  permission: "clients:write",
+  risk: "auto",
+  assistant: "never",
+  plan: async (ctx, { followerId, termStartsOn, termEndsOn, add, remove }) => {
+    const f = await getRecord(ctx.db, followerEntity, ctx.actor.studioId, followerId);
+    const meta = (f.meta ?? {}) as Row;
+    const circle = meta.circle as Row | undefined;
+    if (!circle) throw new HttpError("bad_request", "They haven't joined the circle.");
+    const rec = (circle.record as { termStartsOn: string | null; termEndsOn: string | null; events: Row[] } | undefined)
+      ?? { termStartsOn: null, termEndsOn: null, events: [] };
+    const events = [...rec.events];
+    if (remove !== undefined) {
+      if (remove >= events.length) throw new HttpError("bad_request", "That entry is gone already.");
+      events.splice(remove, 1);
+    }
+    if (add) {
+      if (events.length >= 500) throw new HttpError("bad_request", "That's 500 entries for one member.");
+      events.push({ kind: add.kind, on: add.on, note: add.note });
+    }
+    const next = {
+      termStartsOn: termStartsOn === undefined ? rec.termStartsOn : termStartsOn,
+      termEndsOn: termEndsOn === undefined ? rec.termEndsOn : termEndsOn,
+      events,
+    };
+    if (next.termStartsOn && next.termEndsOn && next.termEndsOn < next.termStartsOn) throw new HttpError("bad_request", "The term ends before it starts.");
+    return { writes: [updateWrite(ctx, followerEntity, f, { meta: { ...meta, circle: { ...circle, record: next } } })] };
   },
   respond: (_c, a) => a[0] as Snapshot,
 });

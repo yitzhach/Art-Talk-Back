@@ -166,6 +166,8 @@ export const SitePageKey = z.enum(["home", "commissions", "process", "about", "t
 export const AssistantTopic = z.enum([
   "commissionPrice", "commissionTimeline", "deposit", "shipping", "returns", "trade", "visits", "whereToSee",
   "materials", "outdoorUse", "weight", "hanging", "care", "other",
+  // Isaac's FAQ (Art-Talk-Back#69, D-183): additive, so a saved studio stays valid.
+  "about", "framing", "samples", "homeShowings",
 ]);
 export const SiteAssistant = z.object({
   /** false turns the chat off: the site shows search and the contact sheet only. */
@@ -180,6 +182,11 @@ export const SiteAssistant = z.object({
   /** What a month of chat may cost, in cents (D-130). Default 1000. */
   budgetCents: z.number().int().min(0).max(1_000_000).optional(),
   answers: z.partialRecord(AssistantTopic, z.string().trim().max(1500)).optional(),
+  /**
+   * The artist's private notes for the assistant (D-183): how to handle trade requests, budgets, samples, reply times.
+   * Never shown on a page or sent to a visitor's browser; only studio-assistant reads it, with its key.
+   */
+  guidance: z.string().trim().max(8000).optional(),
 }).strict();
 /**
  * Buying from the site (D-144): cards through the studio's Square account, Venmo and Zelle by hand. Off unless
@@ -415,6 +422,8 @@ export const PublicAssistant = z.object({
   suggestions: z.array(z.string()),
   replyTime: z.string().nullable(),
   answers: z.partialRecord(AssistantTopic, z.string()),
+  /** The private notes (D-183): present only when studio-assistant asks with its key, never to a browser. */
+  guidance: z.string().optional(),
   /** false: the chat is off or this month's budget is spent; the sheet shows search and Ask the artist. */
   available: z.boolean(),
   catalogueVersion: z.number().int(),

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### The assistant's FAQ (Art-Talk-Back#69, D-183)
+- Four more answer topics: `about`, `framing`, `samples`, `homeShowings`.
+- `assistant.guidance`: the artist's private notes. `GET /v1/public/studios/{slug}/assistant` returns it only to
+  studio-assistant (with its key, `no-store`); the visitor prompt follows it and never quotes it.
+- Visitor prompt rules: no trade percentage confirmed, no haggling, sold pieces offered as a commission (never "a copy"),
+  under-promised reply times, never a rise in value, nothing planned promised.
+- Tests: the notes never reach a browser; four eval cases added (not recorded yet).
+
 ### Booth Studio's scene code: the show's accepted list (booth-studio DEMO_PHASE B1)
 - `workers/studio-api/src/vendor/booth-scene.js` rebuilt from booth-studio's `npm run bundle:scene` (D-070): its
   `validHall` now accepts three optional records on a show's plan — `roster` (the accepted list, 1,200 at most),

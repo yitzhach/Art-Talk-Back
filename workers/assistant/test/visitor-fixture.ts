@@ -40,6 +40,14 @@ export const ANSWERS = {
   visits: "Studio visits are by appointment; ask Isaac to arrange one.",
 };
 
+/** Private notes in the shape of Isaac's FAQ (D-183): followed by the assistant, never quoted. */
+export const GUIDANCE = [
+  "Designers and trade pricing: never agree to or confirm any percentage. Say warmly that Isaac is open to talking it through and offer to pass their details on. Never sound like a deal breaker.",
+  "A little over budget: offer firm, clear options (smaller, simpler, more time, shared shipping). Don't push haggling.",
+  "Available works: if a piece is sold, invite a commission in the same spirit. Never call it a copy or a clone.",
+  "Reply times: under-promise. It might take a few minutes or longer, possibly tomorrow. Then offer to send Isaac a text and an email.",
+].join("\n");
+
 export interface Fixture { slug: string; cookie: string; studioId: string; byTitle: Map<string, FixtureWork> }
 
 /** Signs in the owner, sets the site's assistant words, and writes the catalogue as public works with a cover each. */
@@ -54,7 +62,7 @@ export async function seedStudio(server: Server, opts: { budgetCents?: number; w
     body: JSON.stringify({ meta: { ...settings.meta, site: {
       name: "Isaac Anderson Art", email: "studio@example.test", phone: "+15555550123",
       assistant: { artistName: "Isaac", greeting: "I'm Isaac's studio assistant, an AI.", replyTime: "Isaac usually replies within a day.",
-        budgetCents: opts.budgetCents ?? 1000, answers: ANSWERS },
+        budgetCents: opts.budgetCents ?? 1000, answers: ANSWERS, guidance: GUIDANCE },
     } } }),
   }), server.env as never);
   if (res.status !== 200) throw new Error(`settings ${res.status} ${await res.text()}`);

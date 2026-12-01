@@ -14848,8 +14848,23 @@
                         },
                         "other": {
                           "type": "string"
+                        },
+                        "about": {
+                          "type": "string"
+                        },
+                        "framing": {
+                          "type": "string"
+                        },
+                        "samples": {
+                          "type": "string"
+                        },
+                        "homeShowings": {
+                          "type": "string"
                         }
                       }
+                    },
+                    "guidance": {
+                      "type": "string"
                     },
                     "available": {
                       "type": "boolean"

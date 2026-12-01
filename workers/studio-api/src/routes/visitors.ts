@@ -127,10 +127,13 @@ visitorRoutes.openapi(
     const a = assistantSettings(site);
     const used = await spend(c, studio.id, nowIso());
     const available = a.enabled && Number(used?.cost_millicents ?? 0) < a.budgetCents * 1000;
+    // The private notes go only to studio-assistant: the v1 middleware has already refused a wrong key (D-183).
+    const forAssistant = c.req.header("X-Studio-Assistant") !== undefined && !!c.env.ASSISTANT_KEY;
     return new Response(JSON.stringify({
       name, artistName: a.artistName, greeting: a.greeting, suggestions: a.suggestions, replyTime: a.replyTime, answers: a.answers, available,
+      ...(forAssistant && a.guidance ? { guidance: a.guidance } : {}),
       catalogueVersion: studio.version,
-    } satisfies z.infer<typeof PublicAssistant>), { headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } }) as never;
+    } satisfies z.infer<typeof PublicAssistant>), { headers: { "content-type": "application/json", "cache-control": forAssistant ? "private, no-store" : "public, max-age=30" } }) as never;
   },
 );
 

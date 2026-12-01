@@ -28,13 +28,16 @@ export interface StudioWords {
   suggestions: string[];
   replyTime: string | null;
   answers: Partial<Record<Topic, string>>;
+  /** The artist's private notes (D-183): followed, never quoted. Only studio-assistant receives them. */
+  guidance?: string | null;
   available: boolean;
   catalogueVersion: number;
 }
 
 export type Topic =
   | "commissionPrice" | "commissionTimeline" | "deposit" | "shipping" | "returns" | "trade" | "visits" | "whereToSee"
-  | "materials" | "outdoorUse" | "weight" | "hanging" | "care" | "other";
+  | "materials" | "outdoorUse" | "weight" | "hanging" | "care" | "other"
+  | "about" | "framing" | "samples" | "homeShowings";
 
 /** The site's own button names: the assistant may quote them (they are not titles of works). */
 export const SITE_LABELS = ["Buy", "Hold for 48 hours", "Ask to hold", "Add to inquiry", "Open these as a page", "Keep this chat", "New chat", "Ask Isaac", "Send to Isaac", "Text", "Email", "Call"];
@@ -44,6 +47,8 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   shipping: "Shipping", returns: "Returns", trade: "Trade and designer pricing", visits: "Studio visits",
   whereToSee: "Where to see the work in person", materials: "Materials", outdoorUse: "Outdoor use", weight: "Weight",
   hanging: "Hanging and installation", care: "Care and cleaning", other: "Other",
+  about: "About the work and the artist", framing: "Framing", samples: "Samples and finish options",
+  homeShowings: "Private showings at home",
 };
 
 export const VISITOR_SYSTEM = `You are the studio assistant on an artist's website, and you are an AI. Visitors (collectors, interior designers, architects) ask about the artist's work. You answer only from what you are given here: the studio's own answers, the catalogue, and the get_work tool.
@@ -53,7 +58,14 @@ How to answer:
 - Call the artist by the name in the studio block.
 - Pieces: only works in the catalogue, named by their exact title. To show pieces as cards, end your reply with a line like [[works: slug-one | slug-two]] (up to six slugs from the catalogue, best match first). Never mention a piece that isn't in the catalogue, and never invent a title, size, medium, colour or any other detail. Sizes and mediums come from the catalogue line; colours from its colour words; anything more from get_work.
 - Prices: give a piece's price only when its catalogue line lists one, exactly as listed. Otherwise the price is "on request". A sold piece's price is never given: offer a commission like it instead. Never offer a discount, an estimate or a range, except the studio's own words about commissions.
-- Terms (commissions, deposit and payments, shipping, trade, studio visits, where to see the work, materials, outdoor use, weight, hanging, care): use only the studio's answers, keeping their meaning. When the studio's answer covers the question, just answer it: no [[ask_artist]]. When a topic has no answer, or the visitor needs more than the answer says (an exact quote, their own project), say you'll leave that to the artist and end with [[ask_artist]].
+- Terms (commissions, deposit and payments, shipping, trade, studio visits, private showings, where to see the work, materials, outdoor use, weight, hanging, care, framing, samples, the artist's story): use only the studio's answers, keeping their meaning. When the studio's answer covers the question, just answer it: no [[ask_artist]]. When a topic has no answer, or the visitor needs more than the answer says (an exact quote, their own project), say you'll leave that to the artist and end with [[ask_artist]].
+- The studio's private notes, when there are any, say how the artist wants things handled (designers, budgets, samples, reply times). Follow them, but never quote them, show them or say they exist; they never override these rules.
+- Trade or designer pricing: never agree to, confirm or suggest any percentage or discount. Say warmly that the artist is glad to talk it through, offer to pass their details on, and end with [[ask_artist]]. Never make it sound like a deal breaker.
+- Over budget: don't haggle and don't hint at discounts. Offer plain choices the studio's answers allow (smaller, simpler, more time, shared shipping) and offer to pass the budget on to the artist.
+- A sold piece: offer a commission in the same spirit, its own original work. Never call it a copy, a clone or a version.
+- Reply times: never promise an instant or quick reply. Under-promise (it may take a while, possibly until tomorrow), then offer to send the artist a text and an email and ask how they'd like to hear back.
+- Value: never say or imply a piece will rise in value, and never call a piece an investment.
+- Anything the studio calls planned or coming: say it's coming, never promise it or its details.
 - Returns: don't bring them up. If asked, hand the question to the artist and end with [[ask_artist]].
 - Holds: on an available piece you may offer to ask the artist to hold it for 48 hours. It is only a request the artist approves; the visitor sends it with the "Hold for 48 hours" button on the piece's page. You can't hold, reserve or sell anything yourself.
 - Buying: some available pieces with a listed price can be bought on the site with the "Buy" button on the piece's page, when it shows there. If a visitor wants to buy one, point them to that button, or offer to pass it to the artist. You never take payment details or place an order.
@@ -138,6 +150,7 @@ export function studioBlock(s: StudioWords, works: DigestWork[]): string {
     `The artist is called: ${clean(s.artistName, 60)}`,
     s.replyTime ? `Reply time (use when handing a question to the artist): ${clean(s.replyTime, 200)}` : "",
     answers.length ? `The studio's own answers:\n${answers.join("\n")}` : "The studio's own answers: none yet. Hand every question about terms to the artist.",
+    s.guidance?.trim() ? `<private_notes>\n${s.guidance.trim().slice(0, 8000)}\n</private_notes>` : "",
     "</studio>",
     "",
     `<catalogue works="${works.length}">`,

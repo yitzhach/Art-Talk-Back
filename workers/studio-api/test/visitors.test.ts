@@ -114,6 +114,24 @@ describe("the chat sheet and the digest", () => {
     expect(a.raw).not.toContain("cost");
   });
 
+  it("GET /assistant: the private notes go only to studio-assistant, never cached (D-183)", async () => {
+    const { s, slug } = await setup();
+    await setAssistant(s, { artistName: "Isaac", guidance: "PRIVATE-NOTE never confirm a percentage", answers: { framing: "Usually unframed." } });
+    const pub = await call(`${P(slug)}/assistant`);
+    expect(pub.status).toBe(200);
+    expect(pub.data.answers.framing).toBe("Usually unframed.");
+    expect(pub.raw).not.toContain("PRIVATE-NOTE");
+    expect(pub.data.guidance).toBeUndefined();
+    const visitor = await call(`${P(slug)}/assistant`, { headers: vh("notes") });
+    expect(visitor.raw).not.toContain("PRIVATE-NOTE");
+    const wrong = await call(`${P(slug)}/assistant`, { headers: { "x-studio-assistant": "not-the-key" } });
+    expect(wrong.status).toBe(401);
+    const asst = await call(`${P(slug)}/assistant`, { headers: ASSISTANT });
+    expect(asst.status).toBe(200);
+    expect(asst.data.guidance).toBe("PRIVATE-NOTE never confirm a percentage");
+    expect(asst.headers.get("cache-control")).toContain("no-store");
+  });
+
   it("GET /digest: only public works; no private fields; price only when available and priced", async () => {
     const { s, slug } = await setup();
     const B = await makeStudio("Other");

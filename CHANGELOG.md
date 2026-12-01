@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Booth Studio's scene code: the show's accepted list (booth-studio DEMO_PHASE B1)
+- `workers/studio-api/src/vendor/booth-scene.js` rebuilt from booth-studio's `npm run bundle:scene` (D-070): its
+  `validHall` now accepts three optional records on a show's plan — `roster` (the accepted list, 1,200 at most),
+  `who` on a booth (a roster id) and `info` (dates, place, contact, rules, load-in windows). Every plan written
+  before them still validates. The assistant's `set_exhibitor` drops a booth's `who` when it changes or clears the
+  name, so a booth never names one exhibitor and points at another. Nothing else in the bundle changed. Ships as a
+  pair with booth-studio's branch of the same name, this one merged first. Tests: booth and placements suites
+  unchanged and green.
+
 ### Show pages on the studio's site (D-182)
 - `show.set_page` (shows:write, confirm, never the assistant): publish a show's page, set its address, words and booth
   photos. Kept in the show's `meta.publicPage`; show updates and Show Tracker sync leave it alone.

@@ -11,6 +11,7 @@ import {
   AssistantUsageOut, Id, LEAD_LIMITS, Lead, LeadDetail, LeadInput, LeadStatus, PublicAssistant, PublicDigest, PublicVisitorPage,
   VisitorPageInput, VisitorState, newId,
 } from "@studio/core";
+import { PING_LIMITS, pingOpen, pushPing } from "../lib/ping";
 import { createRoute } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { z } from "zod";
@@ -129,8 +130,10 @@ visitorRoutes.openapi(
     const available = a.enabled && Number(used?.cost_millicents ?? 0) < a.budgetCents * 1000;
     // The private notes go only to studio-assistant: the v1 middleware has already refused a wrong key (D-183).
     const forAssistant = c.req.header("X-Studio-Assistant") !== undefined && !!c.env.ASSISTANT_KEY;
+    const ping = available && pingOpen(site.ping, nowIso());
     return new Response(JSON.stringify({
       name, artistName: a.artistName, greeting: a.greeting, suggestions: a.suggestions, replyTime: a.replyTime, answers: a.answers, available,
+      ping,
       ...(forAssistant && a.guidance ? { guidance: a.guidance } : {}),
       catalogueVersion: studio.version,
     } satisfies z.infer<typeof PublicAssistant>), { headers: { "content-type": "application/json", "cache-control": forAssistant ? "private, no-store" : "public, max-age=30" } }) as never;
@@ -347,6 +350,21 @@ visitorRoutes.openapi(
     // The hidden trap (D-133): a person never fills it. Answer as if sent; store and send nothing.
     if (lead.website) return noStore({ id: newId(), kind: lead.kind, status: "new" }, 201);
 
+    // Ping the artist now (D-185): only while offered, and a couple a day per visitor.
+    let pingTo: string | undefined;
+    if (lead.urgent) {
+      const { site } = await siteFor(c.env, studio.id);
+      if (!pingOpen(site.ping, nowIso())) throw new HttpError("bad_request", "The artist can't be pinged right now. Send it as a message and they'll reply as soon as they can.");
+      const day = new Date(Date.now() - 86_400_000).toISOString();
+      const n = await c.env.DB.prepare(
+        `SELECT sum(visitor_id = ?) AS mine, count(*) AS all_ FROM leads WHERE studio_id = ? AND created_at > ? AND json_extract(meta, '$.urgent') = 1`,
+      ).bind(v.id, studio.id, day).first<{ mine: number | null; all_: number }>();
+      if (Number(n?.mine ?? 0) >= PING_LIMITS.perVisitorPerDay || Number(n?.all_ ?? 0) >= PING_LIMITS.perStudioPerDay) {
+        throw new HttpError("rate_limited", "That's the limit for pings today. Send it as a message instead.");
+      }
+      pingTo = site.ping?.showChatUrl;
+    }
+
     const pics = await Promise.all(files.map((f) => picture(f, studio.id)));
     await Promise.all(pics.map((p) => c.env.FILES.put(p.key, p.bytes, { httpMetadata: { contentType: p.type } })));
     const origin = new URL(c.req.url).origin;
@@ -355,6 +373,7 @@ visitorRoutes.openapi(
       result = (await asVisitor<Snapshot>(c, v, "lead.create", {
         visitorId: v.id, kind: lead.kind, source: lead.source, works: lead.works, name: lead.name ?? null, email: lead.email ?? null,
         phone: lead.phone ?? null, note: lead.note ?? null, threadId: lead.threadId ?? null, ipHash: await ipHash(c.env, ipOf(c)), origin,
+        urgent: !!lead.urgent,
         pictures: pics.map((p) => p.meta),
       })).result;
     } catch (e) {
@@ -369,10 +388,19 @@ visitorRoutes.openapi(
     let room = MAIL_ATTACH_BYTES;
     const attach = pics.filter((p) => (room -= p.bytes.byteLength) >= 0);
     const mail = sendLeadMail(c.env, studio.id, {
-      kind: lead.kind, name: lead.name ?? null, email: lead.email?.toLowerCase() ?? null, phone: lead.phone ?? null, note: lead.note ?? null, works, origin, chat,
+      kind: lead.kind, urgent: !!lead.urgent, name: lead.name ?? null, email: lead.email?.toLowerCase() ?? null, phone: lead.phone ?? null, note: lead.note ?? null, works, origin, chat,
       pictures: attach.map((p) => ({ filename: p.meta.name, content: toBase64(p.bytes) })), morePictures: pics.length - attach.length, studioName: name,
     });
     try { c.executionCtx.waitUntil(mail); } catch { await mail; }
+    if (lead.urgent) {
+      const who = (lead.name || lead.email || lead.phone || "A visitor").replace(/[\r\n]+/g, " ").slice(0, 60);
+      const about = works[0] ? ` about ${String(works[0].title).replace(/[\r\n]+/g, " ").slice(0, 60)}` : "";
+      const push = pushPing(pingTo, {
+        title: `Ping from your site: ${who}`, body: `${(lead.note ?? "").slice(0, 140)}${about ? ` (${about.trim()})` : ""}`.trim() || `Wants a quick reply${about}`,
+        link: `${origin}/studio/leads`,
+      });
+      try { c.executionCtx.waitUntil(push); } catch { await push; }
+    }
     return noStore({ id: result.id as string, kind: result.kind as string, status: result.status as string }, 201);
   },
 );

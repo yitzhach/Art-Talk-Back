@@ -798,3 +798,13 @@ list of commitments, salons hosted, thank-yous given and notes (`circle.record`,
 Nothing is calculated or promised from it, it holds no money, and it is never on the member's page. Still to come,
 each its own slice: one login across the site and Show Chat (a one-time code handoff), the show schedule sent before
 it goes public, the backstage feed, guest passes, the private group chat, hand-picked artists.
+
+### D-185 · Ping the artist now, from "Ask about this piece" · 2026-12-01 · Isaac asked (Art-Talk-Back#71); Claude built it
+An urgent question is a lead with `urgent: true`: it is saved and emailed like every lead (Isaac: every ping also goes
+to email, no matter what), and then pushed to his phone through Show Chat. Show Chat makes a private link for an artist
+(`POST /api/show/CODE/ping-key`, stored hashed, can be turned off); the artist pastes it into Studio as
+`site.ping.showChatUrl`, with the hours he answers (default 9 AM to 9 PM, America/New_York). Outside those hours, or
+past 2 pings per visitor or 20 per studio a day, the ping is refused and the visitor is offered the normal message.
+The visitor is never promised a reply time. studio-api turns on `global_fetch_strictly_public` so it can reach Show
+Chat on the same workers.dev account (error 1042 otherwise). Texts are a later idea and need Isaac's yes before any paid
+text service.

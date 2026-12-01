@@ -72,6 +72,8 @@ const size = (w: Row) => {
 
 export interface LeadMailInput {
   kind: "inquiry" | "hold";
+  /** A ping (D-185): the subject says so. */
+  urgent?: boolean;
   name: string | null;
   email: string | null;
   phone: string | null;
@@ -88,13 +90,15 @@ export interface LeadMailInput {
 export function leadMail(to: string[], l: LeadMailInput): Mail {
   // The visitor's own words: one line, never a header break.
   const who = (l.name || l.email || l.phone || "A visitor").replace(/[\r\n\t]+/g, " ").slice(0, 120);
-  const subject = l.kind === "hold"
+  const subject = (l.urgent ? "URGENT ping: " : "") + (l.kind === "hold"
     ? `Hold request: ${String(l.works[0]?.title ?? "a piece").replace(/[\r\n]+/g, " ")} — ${who}`
-    : `New inquiry from your site — ${who}${l.works.length ? ` (${l.works.length} piece${l.works.length === 1 ? "" : "s"})` : ""}`;
+    : `New inquiry from your site — ${who}${l.works.length ? ` (${l.works.length} piece${l.works.length === 1 ? "" : "s"})` : ""}`);
   const lines = [
     l.kind === "hold"
       ? `${who} asks you to hold this piece for 48 hours. Nothing is reserved until you tap Approve hold on the Leads screen.`
-      : `${who} sent an inquiry from your site.`,
+      : l.urgent
+        ? `${who} pinged you from your site and hopes for a quick reply. It also went to your phone through Art Show Chat.`
+        : `${who} sent an inquiry from your site.`,
     "",
     [l.name && `Name: ${l.name}`, l.email && `Email: ${l.email}`, l.phone && `Phone: ${l.phone}`].filter(Boolean).join("\n"),
   ];

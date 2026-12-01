@@ -14863,6 +14863,9 @@
                         }
                       }
                     },
+                    "ping": {
+                      "type": "boolean"
+                    },
                     "guidance": {
                       "type": "string"
                     },

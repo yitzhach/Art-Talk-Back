@@ -229,6 +229,18 @@ export const SiteLink = z.object({
 /** Calls taken between these times, studio time (`settings.timezone`); 24-hour HH:MM. */
 const Hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "HH:MM, 24-hour");
 /**
+ * "Ping the artist now" (Art-Talk-Back#71, D-185): an urgent ask from the site reaches the artist's phone as a push
+ * from Art Show Chat, and always by email too. Offered only when on, and only between `from` and `to` in `timezone`.
+ * `showChatUrl` is the private link Art Show Chat makes for the artist (it carries their ping key): never public.
+ */
+export const SitePing = z.object({
+  enabled: z.boolean().optional(),
+  showChatUrl: z.string().trim().max(500).regex(/^https:\/\/[^\s/?#]+\.[^\s/?#]+\/api\/show\/[A-Za-z0-9]{4,10}\/ping\?k=[A-Za-z0-9_-]{20,80}$/, "The link from Art Show Chat → Profile → Site pings").optional(),
+  from: Hhmm.optional(),
+  to: Hhmm.optional(),
+  timezone: z.string().trim().max(60).optional(),
+}).strict();
+/**
  * The public face of a studio's site: its words, how to reach it, and which photos go where. Kept in
  * `settings.meta.site`, written through `settings.update` and checked there. Everything here is public.
  */
@@ -254,6 +266,8 @@ export const SiteProfile = z.object({
   collectors: SiteCollectors.optional(),
   /** The artist's links elsewhere, in order (D-176). */
   links: z.array(SiteLink).max(12).optional(),
+  /** Ping the artist now (D-185). Private: never in a public answer except as "available now". */
+  ping: SitePing.optional(),
 }).strict();
 
 // ------------------------------------------------------------------- files
@@ -422,6 +436,8 @@ export const PublicAssistant = z.object({
   suggestions: z.array(z.string()),
   replyTime: z.string().nullable(),
   answers: z.partialRecord(AssistantTopic, z.string()),
+  /** Ping the artist now is offered right now (D-185): on, and within the artist's reachable hours. */
+  ping: z.boolean().optional(),
   /** The private notes (D-183): present only when studio-assistant asks with its key, never to a browser. */
   guidance: z.string().optional(),
   /** false: the chat is off or this month's budget is spent; the sheet shows search and Ask the artist. */
@@ -499,6 +515,8 @@ export const LeadInput = z.object({
   note: z.string().trim().max(LEAD_LIMITS.note).optional(),
   /** The chat this came from, so Isaac sees it with the lead. */
   threadId: Id.optional(),
+  /** Ping the artist now (D-185): an inquiry that also rings through to their phone, when offered. */
+  urgent: z.boolean().optional(),
   website: z.string().max(200).optional(),
 }).strict()
   .refine((v) => !!v.email || !!v.phone, { message: "An email or a phone number, so Isaac can reply", path: ["email"] })

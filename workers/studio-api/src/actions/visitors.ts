@@ -167,6 +167,7 @@ export const leadCreate = defineAction({
     ipHash: z.string().nullable(),
     origin: z.string().max(200),
     pictures: z.array(LeadPicture).max(LEAD_LIMITS.pictures),
+    urgent: z.boolean().optional(),
   }),
   permission: "site:visitor",
   risk: "auto",
@@ -221,7 +222,7 @@ export const leadCreate = defineAction({
       id, visitorId: input.visitorId, clientId, kind: input.kind, source: input.source, status: "new",
       name: input.name || null, email: input.email?.toLowerCase() ?? null, phone: input.phone, note: input.note || null,
       artworkIds: works.map((w) => w.id as string), fileIds: input.pictures.map((p) => p.id), threadId: input.threadId,
-      ipHash: input.ipHash, meta: { origin: input.origin },
+      ipHash: input.ipHash, meta: { origin: input.origin, ...(input.urgent ? { urgent: true } : {}) },
     }));
     return { writes };
   },

@@ -2327,6 +2327,7 @@ function runFloor(p, o, i, refs) {
         if (!has(o, k)) continue;
         if (o[k].trim()) b[k] = o[k].trim();
         else delete b[k];
+        if (k === "name" && b.who !== void 0 && b.name !== h.booths[n]?.name) delete b.who;
         said.push(k === "name" ? o[k].trim() ? quote(o[k].trim()) : "no exhibitor" : o[k].trim() ? `note ${quote(o[k].trim())}` : "no note");
       }
       if (has(o, "status")) {

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Ping the artist now (Art-Talk-Back#71, D-185)
+- `site.ping` (enabled, Show Chat link, from, to, timezone); `GET …/assistant` returns `ping` when it is on and open.
+- `POST …/visitor/leads` takes `urgent`: refused outside the hours (400) or past the limits (429); emailed with an
+  "URGENT ping" subject, then pushed through Show Chat.
+- studio-api adds the `global_fetch_strictly_public` flag.
+- Tests: ping sent in hours with email, refused out of hours.
+
 ### Collector circle, first slice (Art-Talk-Back#70, D-184)
 - `POST …/follow/verify` takes an optional `circle` (name, phone, city, ticked perks); `POST …/followers/{token}/perks`
   lets a member change them; their page shows `circle`.

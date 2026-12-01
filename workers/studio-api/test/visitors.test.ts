@@ -5,6 +5,7 @@ import { newId } from "@studio/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expireHolds, dailySummaries } from "../src/jobs";
 import { costMillicents } from "../src/routes/visitors";
+import { pingOpen } from "../src/lib/ping";
 import { makeWork, studioSlug } from "./catalogue-helpers";
 import { ASSISTANT, call, makeStudio, rowCount, type Studio } from "./helpers";
 
@@ -16,14 +17,20 @@ const ownerEmail = (s: Studio) => `${s.userId.toLowerCase()}@example.test`;
 // ---- mail: every Resend call, parsed
 interface Mail { to: string[]; subject: string; text: string; reply_to?: string; attachments?: { filename: string; content: string }[] }
 let mails: Mail[] = [];
+let pings: { url: string; body: { title: string; body: string; link: string } }[] = [];
 let spy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   mails = [];
+  pings = [];
   spy = vi.spyOn(globalThis, "fetch").mockImplementation((async (input: any, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url === "https://api.resend.com/emails") {
       mails.push(JSON.parse(String(init?.body)));
       return Response.json({ id: "x" });
+    }
+    if (url.startsWith("https://chat.example.test/api/show/")) {
+      pings.push({ url, body: JSON.parse(String(init?.body)) });
+      return Response.json({ ok: true });
     }
     throw new Error(`Unexpected fetch in test: ${url}`);
   }) as any);
@@ -130,6 +137,49 @@ describe("the chat sheet and the digest", () => {
     expect(asst.status).toBe(200);
     expect(asst.data.guidance).toBe("PRIVATE-NOTE never confirm a percentage");
     expect(asst.headers.get("cache-control")).toContain("no-store");
+  });
+
+  it("ping the artist now: only while on and in hours, emailed as URGENT and pushed to Art Show Chat, two a day (D-185)", async () => {
+    const { s, slug } = await setup();
+    const URL_ = "https://chat.example.test/api/show/ISAAC1/ping?k=" + "k".repeat(30);
+    expect((await call(`${P(slug)}/assistant`)).data.ping).toBe(false);
+    const ask = (who: string) => lead(slug, who, { urgent: true, note: "Is the blue one still available?", name: "Pat" });
+    expect((await ask("p1")).status).toBe(400);
+    expect(pings).toHaveLength(0);
+    // A bad link is refused; the private link never shows publicly.
+    const cur = await settings(s);
+    const bad = await call("/v1/settings", { method: "PATCH", cookie: s.cookie, headers: { "If-Match": String(cur.version) },
+      json: { meta: { ...cur.meta, site: { ...(cur.meta?.site ?? {}), ping: { enabled: true, showChatUrl: "http://evil.test/x" } } } } });
+    expect(bad.status).toBe(400);
+    await patchSite(s, { ping: { enabled: true, showChatUrl: URL_, from: "00:00", to: "23:59", timezone: "UTC" } });
+    const pub = await call(`${P(slug)}/assistant`);
+    expect(pub.data.ping).toBe(true);
+    expect(pub.raw).not.toContain("chat.example.test");
+    expect((await call(`/v1/public/studios/${slug}`)).raw).not.toContain("chat.example.test");
+
+    expect((await ask("p1")).status).toBe(201);
+    expect(mails.at(-1)!.subject).toMatch(/^URGENT ping: /);
+    expect(pings).toHaveLength(1);
+    expect(pings[0]!.url).toBe(URL_);
+    expect(pings[0]!.body.title).toContain("Pat");
+    expect(pings[0]!.body.body).toContain("Is the blue one still available?");
+    expect((await ask("p1")).status).toBe(201);
+    expect((await ask("p1")).status).toBe(429);
+    // Outside the hours: not offered, refused.
+    await patchSite(s, { ping: { enabled: true, showChatUrl: URL_, from: "00:00", to: "00:01", timezone: "Pacific/Kiritimati" } });
+    const off = (await call(`${P(slug)}/assistant`)).data.ping;
+    if (!off) expect((await ask("p2")).status).toBe(400);
+  });
+
+  it("ping hours: 9 AM to 9 PM New York by default, overnight spans too (D-185)", () => {
+    const on = { enabled: true };
+    expect(pingOpen(on, "2026-12-01T14:00:00Z")).toBe(true); // 9:00 New York
+    expect(pingOpen(on, "2026-12-01T13:59:00Z")).toBe(false); // 8:59
+    expect(pingOpen(on, "2026-12-02T01:59:00Z")).toBe(true); // 20:59
+    expect(pingOpen(on, "2026-12-02T02:00:00Z")).toBe(false); // 21:00
+    expect(pingOpen({ enabled: false }, "2026-12-01T15:00:00Z")).toBe(false);
+    expect(pingOpen({ enabled: true, from: "21:00", to: "02:00", timezone: "UTC" }, "2026-12-01T23:30:00Z")).toBe(true);
+    expect(pingOpen({ enabled: true, from: "21:00", to: "02:00", timezone: "UTC" }, "2026-12-01T12:00:00Z")).toBe(false);
   });
 
   it("GET /digest: only public works; no private fields; price only when available and priced", async () => {

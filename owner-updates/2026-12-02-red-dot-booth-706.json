@@ -1,0 +1,13 @@
+{
+  "target": "production",
+  "studio": "isaac-anderson-art-ddm6dy",
+  "steps": [
+    { "op": "show.check", "show": "red-dot-miami-2026" },
+    { "op": "show.update", "show": "red-dot-miami-2026", "fields": { "booth": "706" } },
+    { "op": "show.add_photo", "show": "red-dot-miami-2026", "file": "owner-updates/files/red-dot-2026-booth-706-wide.jpg", "first": true,
+      "title": "Booth 706 at Red Dot Miami, with the large cream and deep blue piece at center" },
+    { "op": "show.add_photo", "show": "red-dot-miami-2026", "file": "owner-updates/files/red-dot-2026-booth-706-piece.jpg", "first": true,
+      "title": "Textured multi-panel abstract in cream, silver and deep blue, 112 by 92 inches, at booth 706" },
+    { "op": "show.check", "show": "red-dot-miami-2026" }
+  ]
+}

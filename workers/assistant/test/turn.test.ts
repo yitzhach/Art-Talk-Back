@@ -320,11 +320,27 @@ describe("pictures in the chat (10a, D-071)", () => {
     expect(history).toContain(PICTURE_NOTE("image/jpeg"));
   });
 
+  it("a PDF goes to the model as a document; the thread keeps a note, not the file (D-186)", async () => {
+    const PDF = "JVBERi0xLjQK";
+    const { model, requests } = scripted([() => message([text("I read two shows: Naples and Winter Park.")])]);
+    const out = await chat(makeHandler(() => model), assistantEnv(server), cookie, {
+      app: "show-tracker", message: "", fresh: true, images: [{ mediaType: "application/pdf", data: PDF }],
+    });
+    expect(out.status).toBe(200);
+    const first = requests[0]!.messages.at(-1)!.content as any[];
+    expect(first[0]).toEqual({ type: "document", source: { type: "base64", media_type: "application/pdf", data: PDF } });
+    expect(first[1].text).toMatch(/\(PDF attached\)$/);
+    const stored = JSON.stringify((await api(server, cookie, "GET", "/assistant/thread")).data.messages);
+    expect(stored).not.toContain(PDF);
+    expect(stored).toContain(PICTURE_NOTE("application/pdf"));
+  });
+
   it("refuses what the model can't take, before anything runs", async () => {
     const { model } = scripted([]);
     const handler = makeHandler(() => model);
     const send = (images: unknown) => chat(handler, assistantEnv(server), cookie, { message: "this one", images });
-    expect((await send([{ mediaType: "application/pdf", data: PNG }])).status).toBe(400);
+    expect((await send([{ mediaType: "application/zip", data: PNG }])).status).toBe(400);
+    expect((await send([{ mediaType: "application/pdf", data: "A".repeat(6_000_001) }])).status).toBe(400);
     expect((await send(Array(4).fill({ mediaType: "image/png", data: PNG }))).status).toBe(400);
     expect((await send([{ mediaType: "image/png", data: "not base64!" }])).status).toBe(400);
     expect((await send([{ mediaType: "image/png", data: "A".repeat(2_000_001) }])).status).toBe(400);

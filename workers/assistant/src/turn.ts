@@ -34,8 +34,8 @@ export interface TurnInput {
   fresh?: boolean | undefined;
   /** Continue this past conversation (from the panel's Past chats). */
   threadId?: string | undefined;
-  /** Pictures attached to this message (D-071): the model sees them; the thread keeps a note. */
-  images?: { mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; data: string }[] | undefined;
+  /** Pictures (and PDFs, D-186) attached to this message (D-071): the model sees them; the thread keeps a note. */
+  images?: { mediaType: "image/jpeg" | "image/png" | "image/webp" | "image/gif" | "application/pdf"; data: string }[] | undefined;
   /** The app's map of its own screens, "where: names" per line (D-072); goes in the system prompt, so it caches. */
   appMap?: string | undefined;
   /** Reference data the app holds and studio-api doesn't, e.g. the Show Tracker's catalogue deadlines (D-077); system prompt too. */
@@ -77,8 +77,9 @@ export const OPEN_TOOL: Anthropic.Beta.Messages.BetaTool = {
  * every later request would cost its tokens each turn and could outgrow a
  * stored row, so later turns have this note and the reply that read it.
  */
-export const PICTURE_NOTE = (mediaType: string) =>
-  `[The artist attached a picture here (${mediaType}). Pictures aren't kept: later turns see only this note and what you said about it.]`;
+export const PICTURE_NOTE = (mediaType: string) => mediaType === "application/pdf"
+  ? `[The artist attached a PDF here. Files aren't kept: later turns see only this note and what you said about it.]`
+  : `[The artist attached a picture here (${mediaType}). Pictures aren't kept: later turns see only this note and what you said about it.]`;
 
 /** Each action tool also takes the line for its confirm card; studio-api never sees it in the input. */
 const CARD_FIELD = "card_summary";
@@ -158,7 +159,9 @@ export async function runTurn(
   const images = input.images ?? [];
   const turn: MessageParam[] = [{
     role: "user",
-    content: [...images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.mediaType, data: i.data } })), said],
+    content: [...images.map((i) => i.mediaType === "application/pdf"
+      ? { type: "document" as const, source: { type: "base64" as const, media_type: i.mediaType, data: i.data } }
+      : { type: "image" as const, source: { type: "base64" as const, media_type: i.mediaType, data: i.data } }), said],
   }];
 
   let end: TurnEvent = { type: "end", reason: "step_limit" };

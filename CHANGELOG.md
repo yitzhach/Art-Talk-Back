@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Screenshots and PDFs of shows in the assistant (D-186)
+- `POST /assistant/chat` takes `application/pdf` in `images` (up to 3 files, a PDF under 6,000,000 base64 characters);
+  a PDF goes to the model as a document, and the thread keeps a note, not the file.
+- Show-tracker guide: read every show in a screenshot, photo or PDF, update a match or propose a new show, map the
+  application status; given only a link, ask for a screenshot, PDF or the page's text.
+- Tests: PDF sent as a document, oversized PDF and other types refused.
+
 ### Ping the artist now (Art-Talk-Back#71, D-185)
 - `site.ping` (enabled, Show Chat link, from, to, timezone); `GET …/assistant` returns `ping` when it is on and open.
 - `POST …/visitor/leads` takes `urgent`: refused outside the hours (400) or past the limits (429); emailed with an

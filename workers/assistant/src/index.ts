@@ -31,11 +31,13 @@ function parseDeviceActions(raw: unknown): DeviceAction[] | string {
 
 interface ChatBody { threadId?: unknown; fresh?: unknown; message?: unknown; app?: unknown; today?: unknown; page?: unknown; record?: unknown; images?: unknown; appMap?: unknown; appData?: unknown; commands?: unknown; deviceActions?: unknown; deviceOutcomes?: unknown }
 
-/** Pictures the app attaches to one message (D-071): the app shrinks them first. */
-const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+/** Pictures the app attaches to one message (D-071): the app shrinks them first. A PDF goes as it is (D-186). */
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"] as const;
 const MAX_IMAGES = 3;
 /** Base64 characters per picture: about 1.5 MB, well under the model's 5 MB. */
 const MAX_IMAGE_CHARS = 2_000_000;
+/** Base64 characters per PDF: about 4.5 MB, well under the model's 32 MB. */
+const MAX_PDF_CHARS = 6_000_000;
 
 function parseImages(raw: unknown): TurnInput["images"] | string {
   if (raw === undefined) return [];
@@ -43,9 +45,10 @@ function parseImages(raw: unknown): TurnInput["images"] | string {
   const out: NonNullable<TurnInput["images"]> = [];
   for (const i of raw as { mediaType?: unknown; data?: unknown }[]) {
     const type = IMAGE_TYPES.find((t) => t === i?.mediaType);
-    if (!type) return "A picture must be a JPEG, PNG, WebP or GIF";
-    if (typeof i.data !== "string" || !i.data || i.data.length > MAX_IMAGE_CHARS || !/^[A-Za-z0-9+/]+=*$/.test(i.data)) {
-      return "A picture is too large or not base64; send it smaller";
+    if (!type) return "A picture must be a JPEG, PNG, WebP or GIF, or a PDF";
+    const max = type === "application/pdf" ? MAX_PDF_CHARS : MAX_IMAGE_CHARS;
+    if (typeof i.data !== "string" || !i.data || i.data.length > max || !/^[A-Za-z0-9+/]+=*$/.test(i.data)) {
+      return type === "application/pdf" ? "A PDF is too large or not base64; send one under 4 MB" : "A picture is too large or not base64; send it smaller";
     }
     out.push({ mediaType: type, data: i.data });
   }
@@ -65,7 +68,7 @@ function parse(body: ChatBody): TurnInput | string {
     : [];
   let message = typeof body.message === "string" ? body.message.trim() : "";
   // A picture on its own is a message too.
-  if (!message && images?.length) message = images.length > 1 ? "(pictures attached)" : "(picture attached)";
+  if (!message && images?.length) message = images.length > 1 ? "(files attached)" : images[0]!.mediaType === "application/pdf" ? "(PDF attached)" : "(picture attached)";
   if (!message || message.length > 4000) return "Send a message of 1 to 4000 characters";
   const app = typeof body.app === "string" && /^[a-z0-9-]{1,40}$/.test(body.app) ? body.app : "studio";
   const today = typeof body.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.today) ? body.today : new Date().toISOString().slice(0, 10);

@@ -808,3 +808,14 @@ past 2 pings per visitor or 20 per studio a day, the ping is refused and the vis
 The visitor is never promised a reply time. studio-api turns on `global_fetch_strictly_public` so it can reach Show
 Chat on the same workers.dev account (error 1042 otherwise). Texts are a later idea and need Isaac's yes before any paid
 text service.
+
+### D-186 · The assistant reads PDFs as well as pictures; no app reads Zapplication pages · 2026-12-20 · Isaac asked (Show Ledger, open to other artists); Claude built it
+An artist can add up to 3 files to a message: JPEG, PNG, WebP or GIF pictures (each under 2,000,000 base64 characters,
+as before) and now PDFs (each under 6,000,000, about 4 MB). A PDF goes to the model as a document; like pictures, files
+aren't kept, and the thread keeps only a note. The tracker re-encodes every picture as a JPEG in the browser, so an
+iPhone HEIC photo works wherever the browser can open it; where it can't, the artist is asked for a screenshot. With
+a screenshot, photo or PDF of their shows, the show-tracker assistant reads every row, updates a show already in the
+ledger and otherwise proposes a new one, each on a confirm card. Zapplication's General Terms (Creative West, 6(c))
+forbid reaching the service "through any automated means", so a bare link is never fetched: the tracker and the
+assistant ask for a screenshot, a PDF or the page's copied text instead. Reading many show websites from links is a
+separate idea (the tracker's watch-and-feed plan, W-1 to W-6) and waits on Isaac's yes.

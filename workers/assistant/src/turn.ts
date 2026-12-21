@@ -7,6 +7,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { contextLine, systemFor } from "./prompt";
 import type { Model, ModelRequest } from "./model";
 import { type CardState, type Studio, StudioError, type Tool } from "./studio";
+import { LinkPermit, MAX_READS_PER_TURN, PAGE_NOTE, WEB_TOOL, WEB_TOOL_NAME, readPage, userTexts, webResult } from "./web";
 
 type MessageParam = Anthropic.Beta.Messages.BetaMessageParam;
 type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
@@ -20,6 +21,8 @@ export type TurnEvent =
   | { type: "done"; action: string; record: Record<string, unknown>; activityIds: string[] }
   /** The app shows a place on screen (D-075): a tab, section or control from its map. Nothing changes. */
   | { type: "open"; place: string; control?: string }
+  /** The assistant opened a link the artist gave it (D-187): what it read, or why it couldn't. */
+  | { type: "web"; url: string; title?: string; ok: boolean; why?: string }
   /** The app runs one of its own actions on the device, after the artist confirms its card (D-079). */
   | { type: "device"; id: string; name: string; input: Record<string, unknown>; summary: string }
   | { type: "end"; reason: "end_turn" | "refusal" | "max_tokens" | "step_limit" | "error"; message?: string };
@@ -141,7 +144,7 @@ export function modelTools(tools: Tool[]): Anthropic.Beta.Messages.BetaTool[] {
 }
 
 export async function runTurn(
-  deps: { studio: Studio; model: Model; settings: Partial<ModelRequest> },
+  deps: { studio: Studio; model: Model; settings: Partial<ModelRequest>; fetch?: (input: string, init?: RequestInit) => Promise<Response> },
   input: TurnInput,
   emit: (e: TurnEvent) => void,
 ): Promise<void> {
@@ -151,7 +154,12 @@ export async function runTurn(
   // Exactly the role and content that were stored: nothing added, nothing edited.
   const history = thread.messages.map(({ role, content }) => ({ role, content }) as MessageParam);
   // A device action never shadows a studio tool or open_in_app: those win.
-  const device = new Map((input.deviceActions ?? []).filter((d) => !byName.has(d.name) && d.name !== OPEN_TOOL.name).map((d) => [d.name, d]));
+  const device = new Map((input.deviceActions ?? []).filter((d) => !byName.has(d.name) && d.name !== OPEN_TOOL.name && d.name !== WEB_TOOL_NAME).map((d) => [d.name, d]));
+  // Links the artist wrote, here or earlier in this conversation, may be opened (D-187).
+  const permit = new LinkPermit([...userTexts(thread.messages), input.message]);
+  const web = byName.has(WEB_TOOL_NAME) ? undefined : (deps.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i)));
+  /** Pages read this turn, by tool call: the stored thread keeps a note in their place. */
+  const pages = new Map<string, string>();
   const deviceTools: Anthropic.Beta.Messages.BetaTool[] = [...device.values()].map((d) => modelTools([{
     name: d.name, description: `${d.description} (Runs in the app on this device after the artist taps Confirm.)`, inputSchema: d.inputSchema, action: d.name,
   } as Tool])[0]!);
@@ -180,7 +188,7 @@ export async function runTurn(
         model: deps.settings.model ?? "claude-sonnet-5-5",
         max_tokens: 16000,
         system: systemFor(deps.settings.model ?? "claude-sonnet-5-5", input.app, input.appMap, input.appData),
-        tools: [...modelTools(tools), ...(input.commands?.includes("open") ? [OPEN_TOOL] : []), ...deviceTools],
+        tools: [...modelTools(tools), ...(web ? [WEB_TOOL] : []), ...(input.commands?.includes("open") ? [OPEN_TOOL] : []), ...deviceTools],
         // Caches the stable prefix (tools, system, earlier turns) across the loop.
         cache_control: { type: "ephemeral" },
         messages: [...history, ...turn],
@@ -205,6 +213,8 @@ export async function runTurn(
         }
         const ran = use.name === OPEN_TOOL.name && input.commands?.includes("open")
           ? { result: openInApp(use, emit) }
+          : use.name === WEB_TOOL_NAME && web
+            ? { result: await readWeb(use, web, permit, pages, emit) }
           : device.has(use.name)
             ? deviceCard(use, emit)
             : await runTool(studio, byName.get(use.name), use, emit);
@@ -222,12 +232,43 @@ export async function runTurn(
     emit({ type: "end", reason: "error", message: err instanceof Error ? err.message : String(err) });
     throw err;
   }
-  // The thread keeps a note where each picture was, never the picture (D-071).
+  // The thread keeps a note where each picture was, never the picture (D-071), and the same for each page read (D-187).
+  const kept = pages.size ? turn.map((m) => m.role !== "user" || !Array.isArray(m.content) ? m : {
+    ...m, content: m.content.map((b) => b.type === "tool_result" && pages.has(b.tool_use_id) ? { ...b, content: pages.get(b.tool_use_id)! } : b),
+  } as MessageParam) : turn;
   const stored = images.length
-    ? [{ role: "user" as const, content: [...images.map((i) => ({ type: "text" as const, text: PICTURE_NOTE(i.mediaType) })), said] }, ...turn.slice(1)]
-    : turn;
+    ? [{ role: "user" as const, content: [...images.map((i) => ({ type: "text" as const, text: PICTURE_NOTE(i.mediaType) })), said] }, ...kept.slice(1)]
+    : kept;
   await studio.append(thread.threadId, input.app, stored as { role: "user" | "assistant"; content: unknown }[]);
   emit(end);
+}
+
+/**
+ * read_web_page (D-187): opens a link the artist gave (or one listed on a page
+ * read this turn), at most a few a turn, and hands the model what it read as
+ * data. Nothing reaches studio-api; nothing is saved but a note in the thread.
+ */
+async function readWeb(
+  use: Anthropic.Beta.Messages.BetaToolUseBlock, fetchFn: (input: string, init?: RequestInit) => Promise<Response>,
+  permit: LinkPermit, pages: Map<string, string>, emit: (e: TurnEvent) => void,
+): Promise<ToolResult> {
+  const url = typeof (use.input as { url?: unknown })?.url === "string" ? ((use.input as { url: string }).url).trim().slice(0, 2000) : "";
+  if (!url) return result(use, "Give the link to open (url).", true);
+  if (!permit.allows(url)) {
+    return result(use, "Only a link the artist wrote in this conversation, or one listed on a page you read this turn, can be opened. Ask the artist for the link.", true);
+  }
+  if (permit.reads >= MAX_READS_PER_TURN) {
+    return result(use, `That's ${MAX_READS_PER_TURN} pages this turn, the most one turn reads. Answer from what you have, and say what you'd read next.`, true);
+  }
+  permit.reads++;
+  const page = await readPage(url, fetchFn);
+  if (page.ok) for (const l of page.links) permit.add(l.slice(l.lastIndexOf(" → ") + 3));
+  // The page's own address after redirects may be opened again.
+  permit.add(page.url);
+  emit(page.ok ? { type: "web", url: page.url, title: page.title, ok: true } : { type: "web", url: page.url, ok: false, why: page.reason });
+  pages.set(use.id, page.ok ? PAGE_NOTE(page.url, page.title) : `[Couldn't read ${page.url}: ${page.reason}]`);
+  const out = webResult(page);
+  return { type: "tool_result", tool_use_id: use.id, content: out.content, ...(out.isError ? { is_error: true } : {}) };
 }
 
 function openInApp(use: Anthropic.Beta.Messages.BetaToolUseBlock, emit: (e: TurnEvent) => void): ToolResult {

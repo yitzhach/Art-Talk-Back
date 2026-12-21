@@ -5,6 +5,16 @@ Read this first (the next sessions' prompts are at the end), then `CLAUDE.md`, t
 
 ## Where things stand
 
+- **Dec 21, 2026: the assistant reads links (D-187), branch `claude/youthful-planck-kshcg3`, not merged.** New tool
+  `read_web_page` (`workers/assistant/src/web.ts`): opens only a link the artist typed in this conversation, or a link on
+  a page it already read for them; at most 4 reads a turn; refuses internal addresses, odd ports, logins in the URL and
+  the application sites whose terms forbid bots (Zapplication, CaFÉ, Juried Art Services, Eventeny, FestivalNet, per
+  art-show-tracker `docs/audit-2026-11.md`); every redirect re-checked. HTML is cut to the page's main text, JSON-LD
+  events and its links; PDFs and pictures go to the model as document/image blocks. The stored thread keeps a one-line
+  note per page, not the page. The tracker's matching branch shows "Read: …" above the reply and answers blocked links
+  itself. Ships **app first** (art-show-tracker PR), then this PR, then "Deploy production assistant" (no migration, no
+  new secret). Tests: `workers/assistant/test/web.test.ts`.
+
 - **Dec 1, 2026: issues 1 to 4 from the Show Chat planning thread (D-183, D-184, D-185).** All on the default branch and
   live. #69 assistant FAQ (four new topics, private `assistant.guidance` only studio-assistant reads; ATB #73, site #19).
   #70 collector circle first slice (`meta.circle` on followers, opt-in perks, `inProgress` first looks, private

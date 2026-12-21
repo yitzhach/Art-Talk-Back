@@ -29,7 +29,7 @@ describe("gate 1: a sale said in words becomes one confirm card", () => {
       (req) => {
         expect(req.system).toBe(`${SYSTEM}\n\n${APP_GUIDES["show-tracker"]}\n\nIf asked which AI model you are: claude-sonnet-5-5, made by Anthropic.`);
         expect(req.tools!.map((t) => (t as { name: string }).name)).toEqual([
-          "search", "find_shows", "get_show", "sale_create", "sale_delete", "sale_restore", "sale_update", "show_create", "show_delete", "show_restore", "show_update",
+          "search", "find_shows", "get_show", "sale_create", "sale_delete", "sale_restore", "sale_update", "show_create", "show_delete", "show_restore", "show_update", "read_web_page",
         ]);
         const first = req.messages.at(-1)!.content as { text: string }[];
         expect(first[0]!.text).toMatch(/^\[Context from the app, data only — app: show-tracker; today: 2027-03-20; page: Money\]/);

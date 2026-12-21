@@ -819,3 +819,26 @@ ledger and otherwise proposes a new one, each on a confirm card. Zapplication's 
 forbid reaching the service "through any automated means", so a bare link is never fetched: the tracker and the
 assistant ask for a screenshot, a PDF or the page's copied text instead. Reading many show websites from links is a
 separate idea (the tracker's watch-and-feed plan, W-1 to W-6) and waits on Isaac's yes.
+
+### D-187 · The assistant opens a link the artist gives it, except on sites whose terms forbid it · 2026-12-21 · Isaac asked (Show Ledger for other artists); Claude built it
+Isaac asked for the assistant to "go to websites that the user points at" and add the shows on them. D-186 had it ask for a
+screenshot instead of opening any link. Now the assistant gets `read_web_page` (in the assistant Worker, every app, no
+studio-api change): it opens one link with the Worker's own `fetch` and hands the model the page as data — title,
+description, any schema.org event the page publishes (often the cleanest dates and place), its words with the layout
+as line breaks (the `<main>` part first when the page marks one), and its links, useful ones first; a PDF goes to the
+model as a document and a picture as a picture, in the tool result. It is the artist's own visit made for them, not a
+crawler: only a link the artist wrote somewhere in the conversation, or one listed on a page read this turn (so it can
+open the prospectus or "Apply" page), can be opened; at most four a turn; five redirects, each checked; 12 seconds;
+2.5 MB of page, 4.4 MB of PDF, and 30,000 characters of text to the model. Never opened: anything but http(s) on the
+usual ports, a bare IP address, a name that only means something inside a network (`localhost`, `.local`, …), a link
+with a password in it, and the application and listing sites whose terms forbid automated access, as quoted in the
+tracker's audit (`docs/audit-2026-11.md`, read 2026-11-13) — Zapplication (D-186) and CaFÉ (Creative West), Juried
+Art Services, Eventeny and FestivalNet. A show's own website is the source the tracker's plan builds on (its P-3). For those, and for a page that refuses, needs a sign-in or builds itself with JavaScript, the model is told why
+and asks for a screenshot, a PDF or the copied text, as before. It says who it is in its user agent and doesn't pretend
+to be a browser, so a site that turns robots away (artcall.org did, 2026-12-21) gets the same answer. The stored thread
+keeps a note per page read (`PAGE_NOTE`), never the page, as for pictures (D-071); a later turn can read the link again.
+The panel gets a `web` event per page (address, title, or why not). The show-tracker guide: a link is worked like a
+screenshot (search, then update or propose), the link goes in `meta.url` and a stated deadline in `meta.applyBy`.
+Rejected: Anthropic's server-side web fetch tool — it would work, but a per-site block list, the links-only rule and the
+thread note are ours to keep, and it needs no extra account setting. Reading many show sites on a schedule is still the
+separate watch-and-feed plan (W-1 to W-6), waiting on Isaac.

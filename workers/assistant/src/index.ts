@@ -87,7 +87,7 @@ function parse(body: ChatBody): TurnInput | string {
 }
 
 /** Builds the Worker; tests pass their own model. */
-export function makeHandler(modelFor: (env: Env) => Model = anthropicModel) {
+export function makeHandler(modelFor: (env: Env) => Model = anthropicModel, webFetch?: (input: string, init?: RequestInit) => Promise<Response>) {
   const draft = makeDraftHandler(modelFor);
   return {
     async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -112,7 +112,7 @@ export function makeHandler(modelFor: (env: Env) => Model = anthropicModel) {
       const send = (e: TurnEvent) => { void writer.write(enc.encode(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)); };
       ctx.waitUntil((async () => {
         try {
-          await runTurn({ studio, model: modelFor(env), settings: modelSettings(env) }, input, send);
+          await runTurn({ studio, model: modelFor(env), settings: modelSettings(env), ...(webFetch ? { fetch: webFetch } : {}) }, input, send);
         } catch (err) {
           console.error("assistant turn failed", err);
         } finally {

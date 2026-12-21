@@ -22,13 +22,18 @@ export const WEB_TOOL: Anthropic.Beta.Messages.BetaTool = {
 };
 
 /**
- * Sites whose own terms forbid reaching them by any automated means. The
- * assistant never opens them; it asks for a screenshot, a PDF or the copied
- * text instead (D-186 for Zapplication; CaFÉ has the same owner and terms).
+ * Application and listing sites whose own terms forbid reaching them by
+ * automated means (quoted in art-show-tracker docs/audit-2026-11.md, read
+ * 2026-11-13). The assistant never opens them; it asks for a screenshot, a
+ * PDF or the copied text instead. A show's own website is the source the
+ * tracker builds on (its product plan, P-3).
  */
 export const BLOCKED_SITES: { host: string; name: string }[] = [
   { host: "zapplication.org", name: "Zapplication" },
   { host: "callforentry.org", name: "CaFÉ (CallForEntry)" },
+  { host: "juriedartservices.com", name: "Juried Art Services" },
+  { host: "eventeny.com", name: "Eventeny" },
+  { host: "festivalnet.com", name: "FestivalNet" },
 ];
 
 export const MAX_READS_PER_TURN = 4;

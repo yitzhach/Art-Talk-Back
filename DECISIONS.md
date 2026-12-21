@@ -831,8 +831,9 @@ crawler: only a link the artist wrote somewhere in the conversation, or one list
 open the prospectus or "Apply" page), can be opened; at most four a turn; five redirects, each checked; 12 seconds;
 2.5 MB of page, 4.4 MB of PDF, and 30,000 characters of text to the model. Never opened: anything but http(s) on the
 usual ports, a bare IP address, a name that only means something inside a network (`localhost`, `.local`, …), a link
-with a password in it, and the sites whose terms forbid automated access — Zapplication (D-186) and CaFÉ, both Creative
-West's. For those, and for a page that refuses, needs a sign-in or builds itself with JavaScript, the model is told why
+with a password in it, and the application and listing sites whose terms forbid automated access, as quoted in the
+tracker's audit (`docs/audit-2026-11.md`, read 2026-11-13) — Zapplication (D-186) and CaFÉ (Creative West), Juried
+Art Services, Eventeny and FestivalNet. A show's own website is the source the tracker's plan builds on (its P-3). For those, and for a page that refuses, needs a sign-in or builds itself with JavaScript, the model is told why
 and asks for a screenshot, a PDF or the copied text, as before. It says who it is in its user agent and doesn't pretend
 to be a browser, so a site that turns robots away (artcall.org did, 2026-12-21) gets the same answer. The stored thread
 keeps a note per page read (`PAGE_NOTE`), never the page, as for pictures (D-071); a later turn can read the link again.

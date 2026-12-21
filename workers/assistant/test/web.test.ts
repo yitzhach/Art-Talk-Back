@@ -90,6 +90,11 @@ describe("which links may be opened", () => {
     expect(checkUrl("https://me:pw@riverbendarts.org/")).toHaveProperty("refused");
     expect(checkUrl("https://www.zapplication.org/event-info.php?ID=12345")).toMatchObject({ blocked: "Zapplication" });
     expect(checkUrl("https://artist.callforentry.org/festivals_unique_info.php?ID=1")).toMatchObject({ blocked: "CaFÉ (CallForEntry)" });
+    for (const [link, name] of [["https://www.juriedartservices.com/index.php?content=event_info&event_id=1", "Juried Art Services"],
+      ["https://www.eventeny.com/events/vendor/?id=1", "Eventeny"], ["https://festivalnet.com/1/x", "FestivalNet"]]) {
+      expect(checkUrl(link!)).toMatchObject({ blocked: name });
+    }
+    expect(checkUrl("https://notzapplication.org/")).toHaveProperty("url");
     expect(checkUrl("riverbendarts.org/festival")).toHaveProperty("url");
   });
 });

@@ -5,7 +5,7 @@
 ### The assistant reads links (D-187)
 - `read_web_page` in studio-assistant: opens a link the artist wrote in the conversation (or one listed on a page read
   this turn) and gives the model its title, event details (schema.org), text and links; PDFs as documents, pictures as
-  pictures. At most four a turn; redirects checked; no private addresses; Zapplication and CaFÉ never opened.
+  pictures. At most four a turn; redirects checked; no private addresses; Zapplication, CaFÉ, Juried Art Services, Eventeny and FestivalNet never opened (their terms).
 - A `web` event per page for the panel; the thread keeps a note, not the page.
 - Show-tracker guide: a link becomes an update or a proposed show, with `meta.url` and `meta.applyBy`.
 - Tests: `workers/assistant/test/web.test.ts` (reader, link rules, redirects, PDF and picture, refusals, the turn end to end).

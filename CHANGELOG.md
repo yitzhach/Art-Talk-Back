@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### The page reader, shared with the Show Tracker (D-188)
+- `readPage` also returns `words`, `events` (name, dates, city, state as facts) and `thin`.
+- `pnpm --filter @studio/sdk bundle:page-reader` builds it as one module for the tracker's own `POST /page`; CI checks the
+  app's copy.
+- Show-tracker guide: the state goes in `meta.state`, the jury fee in `meta.juryFeeCents`, a waitlisted application in
+  `meta.trackerStatus`; an update sends only what the page gave.
+- Tests: event facts, words without menus, a thin page.
+
 ### The assistant reads links (D-187)
 - `read_web_page` in studio-assistant: opens a link the artist wrote in the conversation (or one listed on a page read
   this turn) and gives the model its title, event details (schema.org), text and links; PDFs as documents, pictures as

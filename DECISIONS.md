@@ -842,3 +842,16 @@ screenshot (search, then update or propose), the link goes in `meta.url` and a s
 Rejected: Anthropic's server-side web fetch tool — it would work, but a per-site block list, the links-only rule and the
 thread note are ours to keep, and it needs no extra account setting. Reading many show sites on a schedule is still the
 separate watch-and-feed plan (W-1 to W-6), waiting on Isaac.
+
+### D-188 · The Show Tracker opens a pasted link itself, with the assistant's own rules · 2026-12-23 · Isaac asked (a tool any artist can use); Claude built it
+Reading a link needed the assistant, so it needed an invited account. The tracker's "Add a show" now reads one for anyone:
+its own Worker answers `POST /page` with that page's words, its published event facts and its links, and the browser
+does the rest; no model is called and nothing is stored. The opening is `readPage` from `workers/assistant/src/web.ts`,
+bundled as one module (`pnpm --filter @studio/sdk bundle:page-reader`) and vendored there as `page-reader.js`, so the
+list of sites never opened, the private-address rules and the caps stay in one place; CI checks the copy when the app
+has one. The route is same-origin only and limited per visitor (12 a minute). `readPage` now also returns `words`,
+`events` and `thin` for a reader that isn't a model; what the assistant sees is unchanged.
+Rejected: a public route on `studio-assistant` (it holds the model key and has no public address on purpose), and a
+second copy of the rules written by hand in the tracker.
+The show-tracker guide also stops losing three things a page states: the state (`meta.state`, it was left inside the
+city), the jury fee (`meta.juryFeeCents`, it was dropped) and a waitlisted application (`meta.trackerStatus`).

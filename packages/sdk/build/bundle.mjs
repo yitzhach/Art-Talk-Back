@@ -7,14 +7,13 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export async function bundle({ name, defaultOut, options, banner }) {
+export async function bundle({ name, defaultOut, options, banner, entry = "../src/browser.ts" }) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--out");
   const out = resolve(process.env.INIT_CWD || process.cwd(), at >= 0 ? args[at + 1] : defaultOut);
-  const entry = fileURLToPath(new URL("../src/browser.ts", import.meta.url));
 
   const result = await build({
-    entryPoints: [entry],
+    entryPoints: [fileURLToPath(new URL(entry, import.meta.url))],
     absWorkingDir: fileURLToPath(new URL("../../..", import.meta.url)), // stable path comments
     bundle: true,
     target: "es2020",

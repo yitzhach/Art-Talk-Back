@@ -65,6 +65,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: The app's studio-sdk.js matches this SDK
         run: pnpm --filter @studio/sdk bundle:classic --check --out "$GITHUB_WORKSPACE/.show-tracker/tracker/studio-sdk.js"
+      - name: The app's page-reader.js matches this source (D-188)
+        run: |
+          # The file is new with D-188; an app ref from before it has none to check.
+          if [ -f "$GITHUB_WORKSPACE/.show-tracker/page-reader.js" ]; then
+            pnpm --filter @studio/sdk bundle:page-reader --check --out "$GITHUB_WORKSPACE/.show-tracker/page-reader.js"
+          fi
       - name: Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.56.1

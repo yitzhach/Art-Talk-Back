@@ -5,7 +5,11 @@ Read this first (the next sessions' prompts are at the end), then `CLAUDE.md`, t
 
 ## Where things stand
 
-- **Dec 21, 2026: the assistant reads links (D-187), branch `claude/youthful-planck-kshcg3`, not merged.** New tool
+- **Dec 23, 2026: the page reader is shared with the Show Tracker (D-188), branch `claude/epic-ptolemy-j095tp`, waiting
+  for Isaac.** Small and additive here; the tracker's branch of the same name carries its own built copy, so it does not
+  wait for this one. Ships **app first**, then this PR, then "Deploy production assistant" (no migration, no new secret).
+
+- **Dec 21, 2026: the assistant reads links (D-187), merged and live.** New tool
   `read_web_page` (`workers/assistant/src/web.ts`): opens only a link the artist typed in this conversation, or a link on
   a page it already read for them; at most 4 reads a turn; refuses internal addresses, odd ports, logins in the URL and
   the application sites whose terms forbid bots (Zapplication, CaFÉ, Juried Art Services, Eventeny, FestivalNet, per

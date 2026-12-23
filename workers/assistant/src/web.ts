@@ -124,8 +124,13 @@ export function checkUrl(raw: string): { url: URL } | { refused: string; blocked
 
 // ------------------------------------------------------------------ reading
 
+/** An event the page describes for search engines (schema.org), as separate facts. */
+export interface PageEvent { name: string; startDate: string; endDate: string; place: string; city: string; state: string; url: string }
+
 export type PageRead =
-  | { ok: true; kind: "html" | "text"; url: string; title: string; content: string; links: string[] }
+  | { ok: true; kind: "html" | "text"; url: string; title: string; content: string; links: string[];
+      /** The page's words alone, and its published events as facts: for a reader that isn't a model (D-188). */
+      words: string; events: PageEvent[]; thin: boolean }
   | { ok: true; kind: "pdf"; url: string; title: string; data: string; bytes: number; links: string[] }
   | { ok: true; kind: "image"; url: string; title: string; data: string; mediaType: (typeof IMAGE_TYPES)[number]; bytes: number; links: string[] }
   | { ok: false; url: string; reason: string; blocked?: string };
@@ -223,10 +228,10 @@ export async function readPage(raw: string, fetchFn: Fetch): Promise<PageRead> {
   const body = new TextDecoder(charsetOf(res.headers.get("content-type")), { fatal: false, ignoreBOM: false }).decode(bytes);
   if (type === "text/plain") {
     const text = clip(body.replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim());
-    return { ok: true, kind: "text", url: at, title: hostOf(at), content: text, links: [] };
+    return { ok: true, kind: "text", url: at, title: hostOf(at), content: text, links: [], words: text, events: [], thin: false };
   }
   const page = readHtml(body, url);
-  return { ok: true, kind: "html", url: at, title: page.title, content: page.content, links: page.links };
+  return { ok: true, kind: "html", url: at, title: page.title, content: page.content, links: page.links, words: page.words, events: page.events, thin: page.thin };
 }
 
 function charsetOf(contentType: string | null): string {
@@ -270,7 +275,7 @@ const USEFUL = /apply|applica|prospectus|call|artist|exhibitor|vendor|jur(y|ied)
  * the page publishes for search engines (schema.org JSON-LD), its words with
  * the layout as line breaks, and its links (the useful ones first).
  */
-export function readHtml(html: string, base: URL): { title: string; content: string; links: string[] } {
+export function readHtml(html: string, base: URL): { title: string; content: string; links: string[]; words: string; events: PageEvent[]; thin: boolean } {
   const head = /<head[\s>][\s\S]*?<\/head>/i.exec(html)?.[0] ?? html.slice(0, 50_000);
   const metas = [...head.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
   const meta = (key: string) => {
@@ -282,8 +287,9 @@ export function readHtml(html: string, base: URL): { title: string; content: str
 
   // Events the page describes for search engines: often the cleanest dates and place on the page.
   const events: string[] = [];
+  const facts: PageEvent[] = [];
   for (const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
-    try { collectEvents(JSON.parse(m[1]!.trim()), events); } catch { /* a broken block is skipped */ }
+    try { collectEvents(JSON.parse(m[1]!.trim()), events, facts); } catch { /* a broken block is skipped */ }
     if (events.length >= 5) break;
   }
 
@@ -322,7 +328,8 @@ export function readHtml(html: string, base: URL): { title: string; content: str
     thin ? "Note: almost no text came with this page; it builds itself in the browser with JavaScript, so its details aren't readable here. Ask the artist for a screenshot, a PDF or the page's copied text." : "",
     `Page text:\n${clip(words || "(no text)")}`,
   ].filter(Boolean);
-  return { title, content: parts.join("\n\n"), links: links.map((l) => `${l.text || "(link)"} → ${l.url}`) };
+  return { title, content: parts.join("\n\n"), links: links.map((l) => `${l.text || "(link)"} → ${l.url}`),
+    words: clip(mainWords.length >= 400 ? mainWords : words), events: facts, thin };
 }
 
 /** A piece of HTML as lines of words: what is never read dropped, blocks as lines, table cells apart. */
@@ -341,11 +348,11 @@ function wordsOf(fragment: string): string {
 
 const EVENT_TYPES = /event|festival|exhibition|fair|show/i;
 
-function collectEvents(node: unknown, out: string[], depth = 0): void {
+function collectEvents(node: unknown, out: string[], facts: PageEvent[], depth = 0): void {
   if (!node || typeof node !== "object" || depth > 6 || out.length >= 5) return;
-  if (Array.isArray(node)) { for (const n of node) collectEvents(n, out, depth + 1); return; }
+  if (Array.isArray(node)) { for (const n of node) collectEvents(n, out, facts, depth + 1); return; }
   const o = node as Record<string, unknown>;
-  if (o["@graph"]) collectEvents(o["@graph"], out, depth + 1);
+  if (o["@graph"]) collectEvents(o["@graph"], out, facts, depth + 1);
   const types = ([] as unknown[]).concat(o["@type"] ?? []).map(String);
   if (!types.some((t) => EVENT_TYPES.test(t))) return;
   const str = (v: unknown): string => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
@@ -372,7 +379,13 @@ function collectEvents(node: unknown, out: string[], depth = 0): void {
     o.description ? `“${strip(str(o.description)).slice(0, 300)}”` : "",
   ].filter(Boolean).join(" · ");
   out.push(line.slice(0, 900));
-  if (o.subEvent) collectEvents(o.subEvent, out, depth + 1);
+  const where = (([] as unknown[]).concat(o.location ?? [])[0] ?? {}) as Record<string, unknown>;
+  const addr = (where && typeof where === "object" && where.address && typeof where.address === "object" ? where.address : {}) as Record<string, unknown>;
+  facts.push({
+    name: decodeEntities(str(o.name)).slice(0, 200), startDate: str(o.startDate).slice(0, 10), endDate: str(o.endDate).slice(0, 10),
+    place: place(o.location).slice(0, 300), city: str(addr.addressLocality).slice(0, 80), state: str(addr.addressRegion).slice(0, 40), url: str(o.url).slice(0, 500),
+  });
+  if (o.subEvent) collectEvents(o.subEvent, out, facts, depth + 1);
 }
 
 // ------------------------------------------------------------------ the tool result

@@ -51,6 +51,18 @@ describe("reading a page", () => {
     expect(page.links.join("\n")).not.toContain("mailto:");
   });
 
+  it("gives a reader that isn't a model the event as facts, and the words without the menus around them (D-188)", () => {
+    const page = readHtml(SHOW_PAGE, new URL("https://riverbendarts.org/festival"));
+    expect(page.events).toEqual([{ name: "Riverbend Fine Art Festival", startDate: "2027-03-06", endDate: "2027-03-07",
+      place: "Riverside Park, 100 Water St, Riverbend, FL", city: "Riverbend", state: "FL", url: "" }]);
+    expect(page.words).toContain("• Jury fee: $40");
+    expect(page.words).not.toContain("Title:");
+    expect(page.thin).toBe(false);
+    const main = `<html><body><nav>Members menu</nav><main><p>${"The show is on the green. ".repeat(20)}</p></main></body></html>`;
+    expect(readHtml(main, new URL("https://riverbendarts.org/")).words).not.toContain("Members menu");
+    expect(readHtml("<html><head><script src=a></script><script src=b></script><script>c()</script></head><body></body></html>", new URL("https://spa.example.org/")).thin).toBe(true);
+  });
+
   it("a page that marks its main part gets it first, its menus after", () => {
     const main = "Booth fee $450 for a 10x10. ".repeat(20);
     const page = readHtml(`<html><body><nav><a href="/login">Log in</a> Members menu</nav><main><h1>Call for artists</h1><p>${main}</p></main><footer>100 Water St</footer></body></html>`, new URL("https://riverbendarts.org/"));
